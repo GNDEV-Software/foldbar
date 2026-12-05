@@ -33,6 +33,14 @@
             </intent-filter>
         </activity>
 
+        <receiver android:name=".remind.ReminderReceiver" android:exported="false" />
+        <receiver android:name=".remind.BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <meta-data android:name="xposedmodule" android:value="true" />
         <meta-data android:name="xposeddescription"
             android:value="Vuốt xuống ở màn hình chính One UI để mở ô tìm Foldbar" />
