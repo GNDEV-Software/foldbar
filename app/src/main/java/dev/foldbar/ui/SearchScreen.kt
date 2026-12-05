@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -175,14 +176,6 @@ fun SearchScreen(
                     )
                 }
                 extraRows()
-                for (source in state.permissionRows) {
-                    Text(
-                        "Cấp quyền để tìm ${source.label()}",
-                        Modifier.fillMaxWidth().clickable { onGrant(source) }.padding(horizontal = 20.dp, vertical = 10.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.tertiary,
-                    )
-                }
                 for (command in state.commandSuggestions) {
                     PanelRow("Lệnh", "/${command.name}", command.hint, onClick = { onQuery("/${command.name} ") })
                 }
@@ -227,6 +220,14 @@ fun SearchScreen(
                 LazyColumn(Modifier.fillMaxWidth(), state = list) {
                     itemsIndexed(state.results, key = { _, r -> r.key }) { index, r ->
                         ResultRow(r, selected = index == state.selected, onClick = { onTap(r) }, onLongClick = { onLongPress(r) })
+                    }
+                    items(state.permissionRows) { source ->
+                        Text(
+                            "Cấp quyền để tìm ${source.label()}",
+                            Modifier.fillMaxWidth().clickable { onGrant(source) }.padding(horizontal = 20.dp, vertical = 10.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
                     }
                 }
             }

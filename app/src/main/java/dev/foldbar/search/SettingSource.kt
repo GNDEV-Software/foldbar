@@ -18,6 +18,8 @@ class SettingSource(context: Context) : SearchSource {
         }
     }
 
+    private val vietnamese: Boolean get() = java.util.Locale.getDefault().language == "vi"
+
     override fun missingPermission(): String? = null
 
     override suspend fun search(query: String): List<SearchResult> = entries.mapNotNull { e ->
@@ -25,8 +27,9 @@ class SettingSource(context: Context) : SearchSource {
             SearchResult(
                 key = "setting:${e.id}",
                 source = Source.SETTING,
-                title = e.labelVi,
-                subtitle = e.labelEn.takeIf { it != e.labelVi },
+                // lead with the label in the phone's language; the other one is the subtitle
+                title = if (vietnamese) e.labelVi else e.labelEn,
+                subtitle = (if (vietnamese) e.labelEn else e.labelVi).takeIf { e.labelEn != e.labelVi },
                 score = score,
                 target = e.target,
             )
