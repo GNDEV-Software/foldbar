@@ -9,7 +9,9 @@ object Ranker {
         usageCount: (String) -> Int,
         perSourceLimit: Int = 4,
     ): List<SearchResult> {
-        val order = compareByDescending<Pair<SearchResult, Int>> { it.second }
+        // Apps always lead; within apps and within the rest, the usage-boosted score decides.
+        val order = compareBy<Pair<SearchResult, Int>> { if (it.first.source == Source.APP) 0 else 1 }
+            .thenByDescending { it.second }
             .thenBy { it.first.source.ordinal }
             .thenBy { it.first.title }
         return results

@@ -21,7 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -91,6 +92,7 @@ fun SearchScreen(
     onDismiss: () -> Unit,
     onGrant: (Source) -> Unit = {},
     onDeleteReminder: (Reminder) -> Unit = {},
+    onMove: (Int) -> Unit = {},
     extraRows: @Composable () -> Unit = {},
 ) {
     val focus = remember { FocusRequester() }
@@ -144,10 +146,22 @@ fun SearchScreen(
                             .fillMaxWidth()
                             .focusRequester(focus)
                             .onPreviewKeyEvent { e ->
-                                if (e.key == Key.Enter || e.key == Key.NumPadEnter) {
-                                    if (e.type == KeyEventType.KeyUp) onSubmit()
-                                    true
-                                } else false
+                                when (e.key) {
+                                    Key.Enter, Key.NumPadEnter -> {
+                                        if (e.type == KeyEventType.KeyUp) onSubmit()
+                                        true
+                                    }
+                                    // arrow keys, and keyboards whose cursor pad sends arrows, move the selection
+                                    Key.DirectionDown, Key.Tab -> {
+                                        if (e.type == KeyEventType.KeyDown) onMove(1)
+                                        true
+                                    }
+                                    Key.DirectionUp -> {
+                                        if (e.type == KeyEventType.KeyDown) onMove(-1)
+                                        true
+                                    }
+                                    else -> false
+                                }
                             },
                     )
                 }
@@ -206,9 +220,13 @@ fun SearchScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                LazyColumn(Modifier.fillMaxWidth()) {
-                    items(state.results, key = { it.key }) { r ->
-                        ResultRow(r, onClick = { onTap(r) }, onLongClick = { onLongPress(r) })
+                val list = rememberLazyListState()
+                LaunchedEffect(state.selected, state.results.size) {
+                    if (state.selected in state.results.indices) list.animateScrollToItem(state.selected)
+                }
+                LazyColumn(Modifier.fillMaxWidth(), state = list) {
+                    itemsIndexed(state.results, key = { _, r -> r.key }) { index, r ->
+                        ResultRow(r, selected = index == state.selected, onClick = { onTap(r) }, onLongClick = { onLongPress(r) })
                     }
                 }
             }
@@ -218,23 +236,18 @@ fun SearchScreen(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ResultRow(r: SearchResult, onClick: () -> Unit, onLongClick: () -> Unit) {
+fun ResultRow(r: SearchResult, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
+            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .alpha(if (r.disabled) 0.5f else 1f)
-            .padding(horizontal = 20.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            r.source.label(),
-            Modifier.width(64.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-        )
+        ResultIcon(r)
         Column(Modifier.weight(1f)) {
             Text(r.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             r.subtitle?.let {
@@ -247,6 +260,12 @@ fun ResultRow(r: SearchResult, onClick: () -> Unit, onLongClick: () -> Unit) {
                 )
             }
         }
+        Text(
+            r.source.label(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
     }
 }
 

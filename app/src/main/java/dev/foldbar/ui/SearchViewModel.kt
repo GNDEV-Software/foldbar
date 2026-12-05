@@ -30,6 +30,8 @@ data class SearchState(
     val permissionRows: List<Source> = emptyList(),
     val message: String? = null,
     val finished: Boolean = false,
+    /** Index in [results] that Enter opens; the first one unless moved. */
+    val selected: Int = 0,
     /** Set while a "/command args" line is being typed. */
     val commandPreview: CommandPreview? = null,
     val commandSuggestions: List<Command> = emptyList(),
@@ -57,6 +59,7 @@ class SearchViewModel(
 
     fun onQuery(text: String) {
         searchJob?.cancel()
+        _state.update { it.copy(selected = 0) }
         if (commands.isCommandInput(text)) {
             showCommand(text)
             return
@@ -77,7 +80,8 @@ class SearchViewModel(
         searchJob = scope.launch {
             val found = mutableListOf<SearchResult>()
             fun publish() = _state.update {
-                it.copy(results = Ranker.rank(found, usage::count), permissionRows = denied.sorted())
+                val ranked = Ranker.rank(found, usage::count)
+                it.copy(results = ranked, permissionRows = denied.sorted(), selected = clamp(it.selected, ranked.size))
             }
             searchable.map { source ->
                 launch {
@@ -130,8 +134,13 @@ class SearchViewModel(
             if (args.isNotEmpty() && command.run(args, now())) _state.update { it.copy(finished = true) }
             return
         }
-        _state.value.results.firstOrNull()?.let(::onTap)
+        _state.value.run { results.getOrNull(selected) }?.let(::onTap)
     }
+
+    /** Move the selection up (-1) or down (+1), staying inside the list. */
+    fun onMove(delta: Int) = _state.update { it.copy(selected = clamp(it.selected + delta, it.results.size)) }
+
+    private fun clamp(index: Int, size: Int) = index.coerceIn(0, maxOf(size - 1, 0))
 
     fun onTap(result: SearchResult) {
         when (val outcome = open(result.target)) {
@@ -141,7 +150,10 @@ class SearchViewModel(
             }
             is OpenOutcome.Failed -> {
                 usage.forget(result.key)
-                _state.update { s -> s.copy(message = outcome.message, results = s.results.filter { it.key != result.key }) }
+                _state.update { s ->
+                    val left = s.results.filter { it.key != result.key }
+                    s.copy(message = outcome.message, results = left, selected = clamp(s.selected, left.size))
+                }
             }
         }
     }

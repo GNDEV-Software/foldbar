@@ -45,4 +45,16 @@ class RankerTest {
         assertEquals(1, out.size)
         assertEquals(9, out.single().score)
     }
+
+    @Test
+    fun appsComeBeforeEveryOtherSourceEvenWithALowerScore() {
+        val input = listOf(r("set", SETTING, 90), r("con", CONTACT, 80), r("app", APP, 10))
+        assertEquals(listOf("app", "set", "con"), Ranker.rank(input, { 0 }).map { it.key })
+    }
+
+    @Test
+    fun amongAppsTheMoreUsedOneComesFirst() {
+        val input = listOf(r("rare", APP, 30), r("daily", APP, 20), r("set", SETTING, 99))
+        assertEquals(listOf("daily", "rare", "set"), Ranker.rank(input, { if (it == "daily") 4 else 0 }).map { it.key })
+    }
 }

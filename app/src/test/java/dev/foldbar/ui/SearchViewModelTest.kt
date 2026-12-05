@@ -201,4 +201,43 @@ class SearchViewModelTest {
         assertEquals(null, vm.state.value.commandPreview)
         assertTrue(vm.state.value.commandSuggestions.isEmpty())
     }
+
+    private fun TestScope.threeApps() = vm(listOf(FakeSource(Source.APP) {
+        listOf(result("a", "Za", score = 30), result("b", "Zb", score = 20), result("c", "Zc", score = 10))
+    }))
+
+    @Test
+    fun firstResultIsSelectedByDefault() = runTest {
+        val vm = threeApps()
+        vm.onQuery("z")
+        assertEquals(0, vm.state.value.selected)
+    }
+
+    @Test
+    fun movingSelectionStaysInsideTheList() = runTest {
+        val vm = threeApps()
+        vm.onQuery("z")
+        vm.onMove(1); vm.onMove(1); vm.onMove(1)
+        assertEquals(2, vm.state.value.selected)
+        vm.onMove(-1); vm.onMove(-1); vm.onMove(-1)
+        assertEquals(0, vm.state.value.selected)
+    }
+
+    @Test
+    fun submitOpensTheSelectedResult() = runTest {
+        val vm = threeApps()
+        vm.onQuery("z")
+        vm.onMove(1)
+        vm.onSubmit()
+        assertEquals(listOf<Target>(Target.App("b", "Main")), opened)
+    }
+
+    @Test
+    fun typingAgainSelectsTheFirstResultAgain() = runTest {
+        val vm = threeApps()
+        vm.onQuery("z")
+        vm.onMove(1)
+        vm.onQuery("zz")
+        assertEquals(0, vm.state.value.selected)
+    }
 }

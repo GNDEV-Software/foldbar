@@ -54,13 +54,14 @@ class SearchActivity : ComponentActivity() {
                     state = state,
                     onQuery = vm::onQuery,
                     onSubmit = {
-                        val first = state.results.firstOrNull()
+                        val first = state.results.getOrNull(state.selected)
                         if (first?.disabled == true) actions.tapDisabled(first) else vm.onSubmit()
                     },
                     onTap = tap,
                     onLongPress = actions::longPress,
                     onDismiss = ::close,
                     onGrant = ::grant,
+                    onMove = vm::onMove,
                     onDeleteReminder = ::deleteReminder,
                     extraRows = { UndoRow(actions) },
                 )
