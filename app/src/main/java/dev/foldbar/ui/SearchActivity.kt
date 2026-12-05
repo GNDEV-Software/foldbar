@@ -13,6 +13,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import dev.foldbar.core.search.SearchResult
@@ -29,7 +31,9 @@ class SearchActivity : ComponentActivity() {
     private lateinit var vm: SearchViewModel
     /** True while the notification permission dialog is up after a reminder was saved; closing waits for it. */
     private var closeAfterPermission = false
+    private var askingPermission by mutableStateOf(false)
     private val askPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        askingPermission = false
         if (closeAfterPermission) close() else vm.refresh()
     }
 
@@ -62,6 +66,7 @@ class SearchActivity : ComponentActivity() {
                     onDismiss = ::close,
                     onGrant = ::grant,
                     onMove = vm::onMove,
+                    closeWhenKeyboardHides = actions.sheet == null && actions.confirm == null && !askingPermission,
                     onDeleteReminder = ::deleteReminder,
                     extraRows = { UndoRow(actions) },
                 )
@@ -91,7 +96,7 @@ class SearchActivity : ComponentActivity() {
         if (permission == Manifest.permission.MANAGE_EXTERNAL_STORAGE) {
             startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
         } else {
-            askPermission.launch(permission)
+            launchPermission(permission)
         }
     }
 
@@ -100,7 +105,7 @@ class SearchActivity : ComponentActivity() {
         Reminders.scheduler(this).schedule(reminder)
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             closeAfterPermission = true
-            askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            launchPermission(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
@@ -108,6 +113,11 @@ class SearchActivity : ComponentActivity() {
         Reminders.scheduler(this).cancel(reminder.id)
         Reminders.store(this).remove(reminder.id)
         vm.refresh()
+    }
+
+    private fun launchPermission(permission: String) {
+        askingPermission = true
+        askPermission.launch(permission)
     }
 
     private fun close() {

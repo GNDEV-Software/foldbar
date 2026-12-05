@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
@@ -51,10 +52,11 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
+import kotlinx.coroutines.delay
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
@@ -84,7 +86,7 @@ fun FoldbarTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = colors, content = content)
 }
 
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
     state: SearchState,
@@ -96,10 +98,24 @@ fun SearchScreen(
     onGrant: (Source) -> Unit = {},
     onDeleteReminder: (Reminder) -> Unit = {},
     onMove: (Int) -> Unit = {},
+    /** False while a sheet, dialog or permission prompt of ours has taken the keyboard away. */
+    closeWhenKeyboardHides: Boolean = true,
     extraRows: @Composable () -> Unit = {},
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    // With the keyboard up, Back only hides the keyboard and never reaches the app. So a keyboard that
+    // goes away (and stays away) while nothing of ours took it is read as "close the panel".
+    val imeVisible = WindowInsets.isImeVisible
+    var imeSeen by remember { mutableStateOf(false) }
+    if (imeVisible) imeSeen = true
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(imeVisible, closeWhenKeyboardHides, windowFocused) {
+        if (imeSeen && !imeVisible && closeWhenKeyboardHides && windowFocused) {
+            delay(250)
+            onDismiss()
+        }
+    }
     // TextFieldValue rather than a String, so text set from outside (a tapped command) puts the cursor at its end.
     var field by remember { mutableStateOf(TextFieldValue(state.query)) }
     if (field.text != state.query) field = TextFieldValue(state.query, TextRange(state.query.length))
@@ -148,13 +164,6 @@ fun SearchScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(focus)
-                            // Back closes the panel at once, instead of only hiding the keyboard first
-                            .onPreInterceptKeyBeforeSoftKeyboard { e ->
-                                if (e.key == Key.Back) {
-                                    if (e.type == KeyEventType.KeyUp) onDismiss()
-                                    true
-                                } else false
-                            }
                             .onPreviewKeyEvent { e ->
                                 when (e.key) {
                                     Key.Enter, Key.NumPadEnter -> {
