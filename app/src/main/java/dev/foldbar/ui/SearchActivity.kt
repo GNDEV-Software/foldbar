@@ -16,22 +16,37 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import dev.foldbar.core.search.SearchResult
+import dev.foldbar.command.CommandRegistry
+import dev.foldbar.command.RemindCommand
+import dev.foldbar.remind.Reminder
+import dev.foldbar.remind.Reminders
 import dev.foldbar.search.Opener
+import android.content.pm.PackageManager
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 class SearchActivity : ComponentActivity() {
     private lateinit var vm: SearchViewModel
-    private val askPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { vm.refresh() }
+    /** True while the notification permission dialog is up after a reminder was saved; closing waits for it. */
+    private var closeAfterPermission = false
+    private val askPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (closeAfterPermission) close() else vm.refresh()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val graph = Graph.get(this)
-        vm = SearchViewModel(graph.sources, graph.usage, { Opener.open(this, it) })
+        vm = SearchViewModel(
+            graph.sources, graph.usage, { Opener.open(this, it) },
+            commands = CommandRegistry(listOf(RemindCommand(::addReminder))),
+            reminders = { Reminders.store(this).all() },
+        )
 
         setContent {
             FoldbarTheme {
                 val state by vm.state.collectAsState()
-                LaunchedEffect(state.finished) { if (state.finished) close() }
+                LaunchedEffect(state.finished) { if (state.finished && !closeAfterPermission) close() }
                 val scope = rememberCoroutineScope()
                 val actions = remember { AppActionsController(this, graph, vm, scope) }
                 val tap: (SearchResult) -> Unit = { if (it.disabled) actions.tapDisabled(it) else vm.onTap(it) }
@@ -46,6 +61,7 @@ class SearchActivity : ComponentActivity() {
                     onLongPress = actions::longPress,
                     onDismiss = ::close,
                     onGrant = ::grant,
+                    onDeleteReminder = ::deleteReminder,
                     extraRows = { UndoRow(actions) },
                 )
                 AppActionsSheet(actions)
@@ -76,6 +92,21 @@ class SearchActivity : ComponentActivity() {
         } else {
             askPermission.launch(permission)
         }
+    }
+
+    private fun addReminder(text: String, at: LocalDateTime) {
+        val reminder = Reminders.store(this).add(text, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+        Reminders.scheduler(this).schedule(reminder)
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            closeAfterPermission = true
+            askPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    private fun deleteReminder(reminder: Reminder) {
+        Reminders.scheduler(this).cancel(reminder.id)
+        Reminders.store(this).remove(reminder.id)
+        vm.refresh()
     }
 
     private fun close() {

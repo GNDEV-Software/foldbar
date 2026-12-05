@@ -1,9 +1,13 @@
 package dev.foldbar.ui
 
+import dev.foldbar.command.Command
+import dev.foldbar.command.CommandPreview
+import dev.foldbar.command.CommandRegistry
 import dev.foldbar.core.search.Ranker
 import dev.foldbar.core.search.SearchResult
 import dev.foldbar.core.search.Source
 import dev.foldbar.core.search.Target
+import dev.foldbar.remind.Reminder
 import dev.foldbar.search.OpenOutcome
 import dev.foldbar.search.SearchSource
 import dev.foldbar.search.UsageStoreApi
@@ -18,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 
 data class SearchState(
     val query: String = "",
@@ -25,6 +30,11 @@ data class SearchState(
     val permissionRows: List<Source> = emptyList(),
     val message: String? = null,
     val finished: Boolean = false,
+    /** Set while a "/command args" line is being typed. */
+    val commandPreview: CommandPreview? = null,
+    val commandSuggestions: List<Command> = emptyList(),
+    /** Upcoming reminders, listed for a bare "/remind". */
+    val reminders: List<Reminder> = emptyList(),
 )
 
 class SearchViewModel(
@@ -32,6 +42,9 @@ class SearchViewModel(
     private val usage: UsageStoreApi,
     private val open: (Target) -> OpenOutcome,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    private val commands: CommandRegistry = CommandRegistry(emptyList()),
+    private val reminders: () -> List<Reminder> = { emptyList() },
+    private val now: () -> LocalDateTime = LocalDateTime::now,
 ) {
     private val _state = MutableStateFlow(SearchState())
     val state: StateFlow<SearchState> = _state.asStateFlow()
@@ -44,6 +57,11 @@ class SearchViewModel(
 
     fun onQuery(text: String) {
         searchJob?.cancel()
+        if (commands.isCommandInput(text)) {
+            showCommand(text)
+            return
+        }
+        _state.update { it.copy(commandPreview = null, commandSuggestions = emptyList(), reminders = emptyList()) }
         val query = text.trim()
         if (query.isEmpty()) {
             _state.update {
@@ -86,7 +104,32 @@ class SearchViewModel(
 
     fun showMessage(text: String?) = _state.update { it.copy(message = text) }
 
+    /** A line starting with "/" is a command: no source is searched while it is being typed. */
+    private fun showCommand(text: String) {
+        val resolved = commands.resolve(text)
+        val args = resolved?.second.orEmpty()
+        _state.update {
+            it.copy(
+                query = text,
+                results = emptyList(),
+                permissionRows = emptyList(),
+                message = null,
+                commandSuggestions = if (resolved == null) commands.suggestions(text) else emptyList(),
+                commandPreview = resolved?.first?.takeIf { args.isNotEmpty() }?.preview(args, now()),
+                reminders = if (resolved?.first?.name == "remind" && args.isEmpty()) {
+                    reminders().sortedBy { r -> r.atEpochMillis }
+                } else emptyList(),
+            )
+        }
+    }
+
     fun onSubmit() {
+        val text = _state.value.query
+        if (commands.isCommandInput(text)) {
+            val (command, args) = commands.resolve(text) ?: return
+            if (args.isNotEmpty() && command.run(args, now())) _state.update { it.copy(finished = true) }
+            return
+        }
         _state.value.results.firstOrNull()?.let(::onTap)
     }
 

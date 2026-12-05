@@ -1,6 +1,10 @@
 package dev.foldbar.ui
 
+import dev.foldbar.command.CommandRegistry
+import dev.foldbar.command.RemindCommand
 import dev.foldbar.core.search.SearchResult
+import dev.foldbar.remind.Reminder
+import java.time.LocalDateTime
 import dev.foldbar.core.search.Source
 import dev.foldbar.core.search.Target
 import dev.foldbar.search.OpenOutcome
@@ -138,5 +142,63 @@ class SearchViewModelTest {
         contacts.permission = null
         vm.onQuery("zal")
         assertTrue(vm.state.value.permissionRows.isEmpty())
+    }
+
+    private val added = mutableListOf<String>()
+    private fun TestScope.commandVm(source: FakeSource, reminders: List<Reminder> = emptyList()) = SearchViewModel(
+        listOf(source), FakeUsage(), { OpenOutcome.Opened }, CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+        commands = CommandRegistry(listOf(RemindCommand { text, _ -> added += text })),
+        reminders = { reminders },
+        now = { LocalDateTime.of(2026, 12, 5, 14, 0) },
+    )
+
+    @Test
+    fun slashInputSearchesNoSourcesAndShowsNoResults() = runTest {
+        val source = FakeSource(Source.APP) { listOf(zalo) }
+        val vm = commandVm(source)
+        vm.onQuery("za")
+        vm.onQuery("/re")
+        assertEquals(listOf("za"), source.queries)
+        assertTrue(vm.state.value.results.isEmpty())
+        assertEquals(listOf("remind"), vm.state.value.commandSuggestions.map { it.name })
+    }
+
+    @Test
+    fun remindWithoutArgumentsListsRemindersSoonestFirst() = runTest {
+        val list = listOf(Reminder(2, "b", 200), Reminder(1, "a", 100))
+        val vm = commandVm(FakeSource(Source.APP) { emptyList() }, list)
+        vm.onQuery("/remind")
+        assertEquals(listOf("a", "b"), vm.state.value.reminders.map { it.text })
+        vm.onQuery("/remind x mai")
+        assertTrue(vm.state.value.reminders.isEmpty())
+    }
+
+    @Test
+    fun submitRunsARunnableCommandAndFinishes() = runTest {
+        val vm = commandVm(FakeSource(Source.APP) { emptyList() })
+        vm.onQuery("/remind họp mai 9h")
+        assertEquals("Họp", vm.state.value.commandPreview?.title)
+        vm.onSubmit()
+        assertEquals(listOf("họp"), added)
+        assertTrue(vm.state.value.finished)
+    }
+
+    @Test
+    fun submitWithANonRunnableCommandChangesNothing() = runTest {
+        val vm = commandVm(FakeSource(Source.APP) { emptyList() })
+        vm.onQuery("/remind mua sữa")
+        val before = vm.state.value
+        vm.onSubmit()
+        assertEquals(before, vm.state.value)
+        assertTrue(added.isEmpty())
+    }
+
+    @Test
+    fun leavingCommandInputClearsCommandState() = runTest {
+        val vm = commandVm(FakeSource(Source.APP) { listOf(zalo) })
+        vm.onQuery("/remind họp mai 9h")
+        vm.onQuery("za")
+        assertEquals(null, vm.state.value.commandPreview)
+        assertTrue(vm.state.value.commandSuggestions.isEmpty())
     }
 }

@@ -30,11 +30,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -48,10 +52,18 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.foldbar.command.Command
+import dev.foldbar.command.RemindCommand
 import dev.foldbar.core.search.SearchResult
+import dev.foldbar.remind.Reminder
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import dev.foldbar.core.search.Source
 
 fun Source.label(): String = when (this) {
@@ -78,10 +90,14 @@ fun SearchScreen(
     onLongPress: (SearchResult) -> Unit,
     onDismiss: () -> Unit,
     onGrant: (Source) -> Unit = {},
+    onDeleteReminder: (Reminder) -> Unit = {},
     extraRows: @Composable () -> Unit = {},
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    // TextFieldValue rather than a String, so text set from outside (a tapped command) puts the cursor at its end.
+    var field by remember { mutableStateOf(TextFieldValue(state.query)) }
+    if (field.text != state.query) field = TextFieldValue(state.query, TextRange(state.query.length))
 
     Box(
         Modifier
@@ -114,8 +130,11 @@ fun SearchScreen(
                         )
                     }
                     BasicTextField(
-                        value = state.query,
-                        onValueChange = onQuery,
+                        value = field,
+                        onValueChange = {
+                            field = it
+                            if (it.text != state.query) onQuery(it.text)
+                        },
                         singleLine = true,
                         textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -149,6 +168,35 @@ fun SearchScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.tertiary,
                     )
+                }
+                for (command in state.commandSuggestions) {
+                    PanelRow("Lệnh", "/${command.name}", command.hint, onClick = { onQuery("/${command.name} ") })
+                }
+                state.commandPreview?.let { p ->
+                    PanelRow(if (p.canRun) "Nhắc" else "Thiếu", p.title, p.subtitle, onClick = onSubmit, dim = !p.canRun)
+                }
+                if (state.query.trim().equals("/remind", ignoreCase = true)) {
+                    Text(
+                        if (state.reminders.isEmpty()) "Chưa có lời nhắc nào. Ví dụ: /remind họp team mai 9h" else "Lời nhắc sắp tới",
+                        Modifier.padding(start = 20.dp, top = 10.dp, bottom = 2.dp, end = 20.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val now = LocalDateTime.now()
+                    for (r in state.reminders) {
+                        val at = LocalDateTime.ofInstant(Instant.ofEpochMilli(r.atEpochMillis), ZoneId.systemDefault())
+                        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                                Text(RemindCommand.title(r.text), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    RemindCommand.describe(at, now),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(onClick = { onDeleteReminder(r) }) { Text("Xoá") }
+                        }
+                    }
                 }
                 if (state.query.isBlank() && state.results.isNotEmpty()) {
                     Text(
@@ -197,6 +245,28 @@ fun ResultRow(r: SearchResult, onClick: () -> Unit, onLongClick: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+            }
+        }
+    }
+}
+
+/** A row that is not a search result: a command suggestion or its preview. */
+@Composable
+fun PanelRow(label: String, title: String, subtitle: String?, onClick: () -> Unit, dim: Boolean = false) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .alpha(if (dim) 0.6f else 1f)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(label, Modifier.width(64.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            subtitle?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
