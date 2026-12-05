@@ -7,6 +7,7 @@ import dev.foldbar.core.search.Ranker
 import dev.foldbar.core.search.SearchResult
 import dev.foldbar.core.search.Source
 import dev.foldbar.core.search.Target
+import dev.foldbar.core.text.Normalizer
 import dev.foldbar.remind.Reminder
 import dev.foldbar.search.OpenOutcome
 import dev.foldbar.search.SearchSource
@@ -72,6 +73,11 @@ class SearchViewModel(
             }
             return
         }
+        if (Normalizer.normalize(query).none { it.isLetterOrDigit() }) {
+            // only punctuation, emoji or stray marks: nothing to look for
+            _state.update { it.copy(query = text, results = emptyList(), message = null, permissionRows = emptyList()) }
+            return
+        }
         val eligible = sources.filter { query.length >= it.minQueryLength }
         val (blocked, searchable) = eligible.partition { it.missingPermission() != null }
         val denied = blocked.map { it.source }.toMutableList()
@@ -79,7 +85,11 @@ class SearchViewModel(
         // Sources run concurrently; whatever returns first is shown first, slower ones merge in.
         searchJob = scope.launch {
             val found = mutableListOf<SearchResult>()
+            // Apps rank first, so nothing is shown until the app source has answered: otherwise a fast
+            // Enter right after opening could land on a setting that is about to be pushed down.
+            var appsAnswered = searchable.none { it.source == Source.APP }
             fun publish() = _state.update {
+                if (!appsAnswered) return@update it
                 val ranked = Ranker.rank(found, usage::count)
                 it.copy(results = ranked, permissionRows = denied.sorted(), selected = clamp(it.selected, ranked.size))
             }
@@ -96,6 +106,7 @@ class SearchViewModel(
                         emptyList() // one broken source must not take the others down
                     }
                     found += part
+                    if (source.source == Source.APP) appsAnswered = true
                     publish()
                 }
             }.joinAll()

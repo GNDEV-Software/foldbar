@@ -55,9 +55,11 @@ class MessageSource(context: Context, private val contacts: ContactSource) : Sea
         val out = ArrayList<Row>()
         app.contentResolver.query(
             Telephony.Sms.CONTENT_URI, cols, selection.toString(), args.toTypedArray(),
-            "${Telephony.Sms.DATE} DESC LIMIT $PROVIDER_ROWS",
+            "${Telephony.Sms.DATE} DESC",
         )?.use { c ->
-            while (c.moveToNext()) {
+            // The LIKE pattern over-matches, so walk newest-first until enough real hits are found.
+            var scanned = 0
+            while (c.moveToNext() && out.size < MAX_HITS && scanned++ < SCAN_CAP) {
                 val address = c.getString(1) ?: continue
                 val body = c.getString(2).orEmpty()
                 val senderHit = SqlLike.matches(query, address) || tails.any { ContactSource.digitsOf(address).endsWith(it) }
@@ -77,7 +79,8 @@ class MessageSource(context: Context, private val contacts: ContactSource) : Sea
     }
 
     private companion object {
-        const val PROVIDER_ROWS = 200
+        const val SCAN_CAP = 5_000
+        const val MAX_HITS = 200
         const val MAX_RESULTS = 20
         const val BODY_SCORE = 30
         const val SENDER_SCORE = 35

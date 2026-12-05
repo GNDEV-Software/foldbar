@@ -57,4 +57,10 @@ class RankerTest {
         val input = listOf(r("rare", APP, 30), r("daily", APP, 20), r("set", SETTING, 99))
         assertEquals(listOf("daily", "rare", "set"), Ranker.rank(input, { if (it == "daily") 4 else 0 }).map { it.key })
     }
+
+    @Test
+    fun beyondTheBoostCapTheMoreOpenedAppStillComesFirst() {
+        val input = listOf(r("a", APP, 20), r("b", APP, 20))
+        assertEquals(listOf("b", "a"), Ranker.rank(input, { if (it == "b") 50 else 30 }).map { it.key })
+    }
 }

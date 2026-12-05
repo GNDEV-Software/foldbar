@@ -42,6 +42,27 @@ class DateTimeParserTest {
         "thứ hai tuần sau nộp bài" to ready("nộp bài", "2026-12-07T09:00"),
         "mua một ly cà phê 16h" to ready("mua một ly cà phê", "2026-12-05T16:00"),
         "mai 9h" to ready("", "2026-12-06T09:00"),
+        // review I1: ordinary words that only look like date/time words once their marks are stripped
+        "nhắc tôi 9h họp" to ready("nhắc tôi họp", "2026-12-06T09:00", rolledOver = true),
+        "mai tôi đi khám" to ready("tôi đi khám", "2026-12-06T09:00"),
+        "thứ 2 tới họp" to ready("họp", "2026-12-07T09:00"),
+        "9h tới công ty" to ready("tới công ty", "2026-12-06T09:00", rolledOver = true),
+        "mai đem sách trả" to ready("đem sách trả", "2026-12-06T09:00"),
+        "mai chiếu phim" to ready("chiếu phim", "2026-12-06T09:00"),
+        "sửa mái nhà 21h" to ready("sửa mái nhà", "2026-12-05T21:00"),
+        "mua 2 giò lụa 21h" to ready("mua 2 giò lụa", "2026-12-05T21:00"),
+        "thử sáu lần 21h" to ready("thử sáu lần", "2026-12-05T21:00"),
+        "mai ôn bài 9h" to ready("ôn bài", "2026-12-06T09:00"),
+        // typed without marks they still count
+        "9h toi hop" to ready("hop", "2026-12-05T21:00"),
+        "toi mai xem phim" to ready("xem phim", "2026-12-06T20:00"),
+        // review I2: "5g" is a network, not five o'clock
+        "mua sim 5g 21h" to ready("mua sim 5g", "2026-12-05T21:00"),
+        // review I3: rưỡi / kém
+        "họp 8h rưỡi" to ready("họp", "2026-12-06T08:30", rolledOver = true),
+        "họp 8 giờ rưỡi tối" to ready("họp", "2026-12-05T20:30"),
+        "9h kém 15 tối họp" to ready("họp", "2026-12-05T20:45"),
+        "nay 21h họp" to ready("họp", "2026-12-05T21:00"),
     )
 
     @Test
@@ -60,7 +81,7 @@ class DateTimeParserTest {
 
     @Test
     fun impossibleDatesAndHoursStayPlainText() {
-        for (input in listOf("31/02 abc", "25h abc", "9h75 abc", "0/13 abc", "99999999999h abc")) {
+        for (input in listOf("31/02 abc", "25h abc", "9h75 abc", "0/13 abc", "99999999999h abc", "mua sim 5g", "nhắc tôi đem sách")) {
             assertEquals(ParsedReminder.NeedsWhen(input), DateTimeParser.parse(input, now), input)
         }
     }

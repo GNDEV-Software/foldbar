@@ -16,6 +16,9 @@ object Opener {
     const val FAILED_MESSAGE = "Không mở được, mục này có thể đã bị gỡ"
 
     fun open(context: Context, target: Target): OpenOutcome = try {
+        // A viewer still "opens" a deleted file or contact, so check that the row is there first.
+        val uri = (target as? Target.FileItem)?.contentUri ?: (target as? Target.Contact)?.lookupUri
+        if (uri != null && !exists(context, Uri.parse(uri))) throw java.io.FileNotFoundException(uri)
         context.startActivity(intentFor(target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         OpenOutcome.Opened
     } catch (e: Exception) {
@@ -23,6 +26,9 @@ object Opener {
         Log.w("Foldbar", "open failed for $target", e)
         OpenOutcome.Failed(FAILED_MESSAGE)
     }
+
+    private fun exists(context: Context, uri: Uri): Boolean =
+        context.contentResolver.query(uri, arrayOf("_id"), null, null, null)?.use { it.count > 0 } ?: false
 
     private fun intentFor(target: Target): Intent = when (target) {
         is Target.App -> Intent(Intent.ACTION_MAIN)

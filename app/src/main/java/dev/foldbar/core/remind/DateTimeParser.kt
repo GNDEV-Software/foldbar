@@ -26,28 +26,54 @@ sealed interface ParsedReminder {
 object DateTimeParser {
     private val DEFAULT_TIME: LocalTime = LocalTime.of(9, 0)
     private val WHITESPACE = Regex("\\s+")
-    private val H_FORM = Regex("^(\\d{1,2})(?:h|g|gio)(\\d{1,2})?$")
+    private val H_FORM = Regex("^(\\d{1,2})(?:h|gio)(\\d{1,2})?$")
     private val COLON_FORM = Regex("^(\\d{1,2}):(\\d{2})$")
     private val AMPM_FORM = Regex("^(\\d{1,2})(?::(\\d{2}))?(am|pm)$")
     private val DATE_FORM = Regex("^(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}))?$")
     private val T_WEEKDAY = Regex("^t([2-7])$")
     private val NUMBER_UNIT = Regex("^(\\d{1,5})([a-z]+)$")
 
-    private val UNIT_MINUTES: Map<String, Long> = buildMap {
-        for (u in listOf("phut", "p", "ph", "min", "mins", "minute", "minutes", "m")) put(u, 1L)
-        for (u in listOf("tieng", "gio", "g", "h", "hour", "hours", "hr", "hrs")) put(u, 60L)
-        for (u in listOf("ngay", "day", "days")) put(u, 24 * 60L)
-        for (u in listOf("tuan", "week", "weeks")) put(u, 7 * 24 * 60L)
-    }
+    /**
+     * Vocabulary is matched on [Token.key]: a word typed with marks must be exactly the marked word
+     * ("tối" is evening; "tôi" and "tới" are not), a word typed without marks matches its bare form.
+     */
+    private fun words(vararg marked: String): Set<String> =
+        marked.flatMap { listOf(it, Normalizer.normalize(it)) }.toSet()
 
-    private val VI_WEEKDAY = mapOf(
+    private fun <V> wordMap(vararg pairs: Pair<String, V>): Map<String, V> =
+        pairs.flatMap { (word, value) -> listOf(word to value, Normalizer.normalize(word) to value) }.toMap()
+
+    private val UNIT_MINUTES: Map<String, Long> = wordMap(
+        "phút" to 1L, "p" to 1L, "ph" to 1L, "min" to 1L, "mins" to 1L, "minute" to 1L, "minutes" to 1L, "m" to 1L,
+        "tiếng" to 60L, "giờ" to 60L, "h" to 60L, "hour" to 60L, "hours" to 60L, "hr" to 60L, "hrs" to 60L,
+        "ngày" to 1440L, "day" to 1440L, "days" to 1440L,
+        "tuần" to 10080L, "week" to 10080L, "weeks" to 10080L,
+    )
+
+    private val VI_WEEKDAY: Map<String, DayOfWeek> = wordMap(
         "2" to DayOfWeek.MONDAY, "hai" to DayOfWeek.MONDAY,
         "3" to DayOfWeek.TUESDAY, "ba" to DayOfWeek.TUESDAY,
-        "4" to DayOfWeek.WEDNESDAY, "tu" to DayOfWeek.WEDNESDAY,
-        "5" to DayOfWeek.THURSDAY, "nam" to DayOfWeek.THURSDAY,
-        "6" to DayOfWeek.FRIDAY, "sau" to DayOfWeek.FRIDAY,
-        "7" to DayOfWeek.SATURDAY, "bay" to DayOfWeek.SATURDAY,
+        "4" to DayOfWeek.WEDNESDAY, "tư" to DayOfWeek.WEDNESDAY,
+        "5" to DayOfWeek.THURSDAY, "năm" to DayOfWeek.THURSDAY,
+        "6" to DayOfWeek.FRIDAY, "sáu" to DayOfWeek.FRIDAY,
+        "7" to DayOfWeek.SATURDAY, "bảy" to DayOfWeek.SATURDAY, "bẩy" to DayOfWeek.SATURDAY,
     )
+
+    private val HOUR_WORDS = words("giờ", "h")
+    private val MINUTE_WORDS = words("phút")
+    private val HALF = words("rưỡi")
+    private val LESS = words("kém")
+    private val MORE = words("nữa")
+    private val TODAY = words("hôm")
+    private val THIS = words("nay")
+    private val DAY = words("ngày")
+    private val TOMORROW = setOf("mai", "tomorrow", "tmr")
+    private val AFTER_TOMORROW = words("mốt", "kia")
+    private val WEEK = words("tuần")
+    private val NEXT = words("sau", "tới")
+    private val ORDINAL = words("thứ")
+    private val SUNDAY_1 = words("chủ")
+    private val SUNDAY_2 = words("nhật")
 
     /** "thu" alone is left out: it is also how "thứ"/"thư" look when typed without marks. */
     private val EN_WEEKDAY = mapOf(
@@ -76,11 +102,11 @@ object DateTimeParser {
         }
     }
 
-    private val DAY_PARTS = mapOf(
-        "sang" to DayPart.SANG, "trua" to DayPart.TRUA, "chieu" to DayPart.CHIEU,
-        "toi" to DayPart.TOI, "dem" to DayPart.DEM,
+    private val DAY_PARTS = wordMap(
+        "sáng" to DayPart.SANG, "trưa" to DayPart.TRUA, "chiều" to DayPart.CHIEU,
+        "tối" to DayPart.TOI, "đêm" to DayPart.DEM,
     )
-    private val FILLERS = setOf("luc", "vao", "at", "on", "ngay", "@")
+    private val FILLERS = words("lúc", "vào", "ngày") + setOf("at", "on", "@")
 
     private sealed interface DateSpec {
         data class Offset(val days: Long) : DateSpec
@@ -93,6 +119,9 @@ object DateTimeParser {
         val bare: String = original.trim { it in ",.;!?" }
         val norm: String = Normalizer.normalize(bare)
         val isAscii: Boolean get() = bare.lowercase() == norm
+
+        /** What vocabulary is matched against: the word as typed if it has marks, else its bare form. */
+        val key: String = if (bare.lowercase() == norm) norm else JNormalizer.normalize(bare.lowercase(), JNormalizer.Form.NFC)
         var used = false
         val number: Int? get() = if (norm.length <= 5) norm.toIntOrNull() else null
     }
@@ -116,6 +145,7 @@ object DateTimeParser {
         private val anchors = HashSet<Int>()
 
         private fun norm(i: Int): String? = tokens.getOrNull(i)?.takeIf { !it.used }?.norm
+        private fun key(i: Int): String? = tokens.getOrNull(i)?.takeIf { !it.used }?.key
 
         private fun take(from: Int, count: Int, anchor: Boolean = true): Int {
             for (i in from until from + count) {
@@ -138,13 +168,13 @@ object DateTimeParser {
         /** "30 phút nữa", "1 tiếng 30 phút nữa", "in 2 hours", "sau 2 ngày". */
         private fun relativeAt(i: Int): Int? {
             if (relativeMinutes != null) return null
-            val lead = norm(i) == "in" || norm(i) == "sau"
+            val lead = key(i) == "in" || key(i) == "sau"
             val start = if (lead) i + 1 else i
             var j = start
             var total = 0L
             while (true) {
                 val number = tokens.getOrNull(j)?.takeIf { !it.used }?.number
-                val unit = norm(j + 1)?.let(UNIT_MINUTES::get)
+                val unit = key(j + 1)?.let(UNIT_MINUTES::get)
                 val joined = norm(j)?.let { NUMBER_UNIT.matchEntire(it) }
                 val joinedUnit = joined?.let { UNIT_MINUTES[it.groupValues[2]] }
                 if (number != null && number > 0 && unit != null) {
@@ -156,16 +186,16 @@ object DateTimeParser {
                 } else break
             }
             if (j == start) return null
-            val trailing = norm(j) == "nua"
+            val trailing = key(j) in MORE
             if (!lead && !trailing) return null
             relativeMinutes = total
             return take(i, j - i + if (trailing) 1 else 0)
         }
 
         private fun dateAt(i: Int): Int? {
-            val t = norm(i) ?: return null
-            val next = norm(i + 1)
-            if ((t == "tuan" && (next == "sau" || next == "toi")) || (t == "next" && next == "week")) {
+            val t = key(i) ?: return null
+            val next = key(i + 1)
+            if ((t in WEEK && next in NEXT) || (t == "next" && next == "week")) {
                 if (nextWeek) return null
                 nextWeek = true
                 return take(i, 2)
@@ -173,28 +203,29 @@ object DateTimeParser {
             if (date != null) return null
 
             val two: DateSpec? = when {
-                t == "hom" && next == "nay" -> DateSpec.Offset(0)
-                t == "ngay" && next == "mai" -> DateSpec.Offset(1)
-                t == "ngay" && (next == "mot" || next == "kia") -> DateSpec.Offset(2)
-                t == "chu" && next == "nhat" -> DateSpec.Weekday(DayOfWeek.SUNDAY)
-                t == "thu" && next != null -> VI_WEEKDAY[next]?.let(DateSpec::Weekday)
+                t in TODAY && next in THIS -> DateSpec.Offset(0)
+                t in DAY && next == "mai" -> DateSpec.Offset(1)
+                t in DAY && next in AFTER_TOMORROW -> DateSpec.Offset(2)
+                t in SUNDAY_1 && next in SUNDAY_2 -> DateSpec.Weekday(DayOfWeek.SUNDAY)
+                t in ORDINAL && next != null -> VI_WEEKDAY[next]?.let(DateSpec::Weekday)
                 else -> null
             }
             if (two != null) {
                 date = two
-                return take(i, 2)
+                // "thứ 2 tới" = the coming Monday
+                return take(i, if (two is DateSpec.Weekday && key(i + 2) == "tới") 3 else 2)
             }
 
             val token = tokens[i]
             val one: DateSpec? = when {
-                t == "mai" || t == "tomorrow" || t == "tmr" -> DateSpec.Offset(1)
-                t == "today" -> DateSpec.Offset(0)
+                t in TOMORROW -> DateSpec.Offset(1)
+                t == "today" || t in THIS -> DateSpec.Offset(0)
                 // "mốt" needs its marks: without them it is indistinguishable from "một" (one)
-                JNormalizer.normalize(token.bare.lowercase(), JNormalizer.Form.NFC) == "mốt" -> DateSpec.Offset(2)
+                t == "mốt" -> DateSpec.Offset(2)
                 t == "cn" -> DateSpec.Weekday(DayOfWeek.SUNDAY)
                 T_WEEKDAY.matches(t) -> VI_WEEKDAY[t.substring(1)]?.let(DateSpec::Weekday)
                 token.isAscii && t in EN_WEEKDAY -> DateSpec.Weekday(EN_WEEKDAY.getValue(t))
-                else -> DATE_FORM.matchEntire(t)?.let(::calendarDate)
+                else -> DATE_FORM.matchEntire(token.norm)?.let(::calendarDate)
             }
             if (one != null) {
                 date = one
@@ -220,14 +251,14 @@ object DateTimeParser {
                 ?: COLON_FORM.matchEntire(t)?.let { clock(it.groupValues[1], it.groupValues[2]) }
                 ?: AMPM_FORM.matchEntire(t)?.let { twelveHour(it.groupValues[1], it.groupValues[2], it.groupValues[3]) }
                 ?: tokens[i].number?.let { hour ->
-                    val next = norm(i + 1)
-                    when (next) {
-                        "am", "pm" -> twelveHour(hour.toString(), "", next).also { count = 2 }
-                        "gio", "h", "g" -> {
+                    val next = key(i + 1)
+                    when {
+                        next == "am" || next == "pm" -> twelveHour(hour.toString(), "", next).also { count = 2 }
+                        next != null && next in HOUR_WORDS -> {
                             // "9 giờ 30", "9 giờ 5 phút"
-                            val minute = norm(i + 2)?.takeIf { it.length == 2 || norm(i + 3) == "phut" }?.toIntOrNull()
+                            val minute = norm(i + 2)?.takeIf { it.length == 2 || key(i + 3) in MINUTE_WORDS }?.toIntOrNull()
                             if (minute != null && minute in 0..59) {
-                                count = if (norm(i + 3) == "phut") 4 else 3
+                                count = if (key(i + 3) in MINUTE_WORDS) 4 else 3
                                 clock(hour.toString(), minute.toString())
                             } else {
                                 count = 2
@@ -238,7 +269,20 @@ object DateTimeParser {
                     }
                 }
             if (found == null) return null
-            time = found
+            // "8h rưỡi" = 8:30, "9h kém 15" = 8:45
+            var adjusted: LocalTime = found
+            if (found.minute == 0) {
+                val after = i + count
+                val less = tokens.getOrNull(after + 1)?.takeIf { !it.used }?.number
+                if (key(after) in HALF) {
+                    adjusted = found.plusMinutes(30)
+                    count += 1
+                } else if (key(after) in LESS && less != null && less in 1..59) {
+                    adjusted = found.minusMinutes(less.toLong())
+                    count += 2
+                }
+            }
+            time = adjusted
             timeFirst = i
             timeLast = i + count - 1
             return take(i, count)
@@ -261,8 +305,8 @@ object DateTimeParser {
         private fun dayParts() {
             for (i in tokens.indices) {
                 if (dayPart != null) return
-                val part = norm(i)?.let(DAY_PARTS::get) ?: continue
-                val withNay = norm(i + 1) == "nay"
+                val part = key(i)?.let(DAY_PARTS::get) ?: continue
+                val withNay = key(i + 1) in THIS
                 if (i - 1 in anchors || i + 1 in anchors || withNay) {
                     dayPart = part
                     take(i, 1)
@@ -277,7 +321,7 @@ object DateTimeParser {
         /** "lúc 9h", "vào thứ 2", "ngày 15/12": drop the linking word in front of a date or time. */
         private fun fillers() {
             for (i in tokens.indices.reversed()) {
-                if (norm(i) in FILLERS && i + 1 in anchors) take(i, 1)
+                if (key(i) in FILLERS && i + 1 in anchors) take(i, 1)
             }
         }
 

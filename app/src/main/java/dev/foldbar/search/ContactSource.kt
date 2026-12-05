@@ -61,6 +61,7 @@ class ContactSource(context: Context) : SearchSource {
     suspend fun numberTailsMatching(query: String): List<String> {
         if (missingPermission() != null) return emptyList()
         val q = Normalizer.normalize(query)
+        if (q.isEmpty()) return emptyList()
         return entries().filter { it.normalized.contains(q) }.take(5)
             .flatMap { e -> e.numbers.map { it.takeLast(TAIL) } }.filter { it.length >= 6 }
     }

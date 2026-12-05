@@ -21,4 +21,10 @@ class SqlLikeTest {
         assertTrue(SqlLike.matches("bao cao", "Báo Cáo Quý 4.pdf"))
         assertFalse(SqlLike.matches("bao cao", "bia cua.pdf"))
     }
+
+    @Test
+    fun aQueryThatNormalisesToNothingMatchesNothing() {
+        assertFalse(SqlLike.matches("\u0301\u0303", "abc"))
+        assertFalse(SqlLike.matches("  ", "abc"))
+    }
 }

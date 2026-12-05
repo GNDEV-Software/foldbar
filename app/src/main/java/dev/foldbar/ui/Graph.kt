@@ -11,6 +11,7 @@ import dev.foldbar.search.MessageSource
 import dev.foldbar.search.SearchSource
 import dev.foldbar.search.SettingSource
 import dev.foldbar.search.UsageStore
+import kotlinx.coroutines.launch
 
 /** Process-wide singletons, so indexes survive between openings of the panel. */
 object Graph {
@@ -33,6 +34,12 @@ object Graph {
                     ?.substringBefore('/')?.takeIf { it.isNotBlank() },
             ),
         )
+
+        init {
+            // first search in a new process should not wait for every app label to load
+            @OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
+            kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { apps.warmUp() } }
+        }
 
         @Volatile private var root = false
 

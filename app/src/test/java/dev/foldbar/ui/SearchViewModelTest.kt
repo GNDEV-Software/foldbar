@@ -240,4 +240,27 @@ class SearchViewModelTest {
         vm.onQuery("zz")
         assertEquals(0, vm.state.value.selected)
     }
+
+    @Test
+    fun queryWithoutLettersOrDigitsSearchesNothing() = runTest {
+        val source = FakeSource(Source.MESSAGE) { listOf(result("m", "x", Source.MESSAGE)) }
+        val vm = vm(listOf(source))
+        for (q in listOf("!!!", "🙂", "\u0301\u0301", "..")) {
+            vm.onQuery(q)
+            assertTrue(vm.state.value.results.isEmpty(), "query '$q'")
+        }
+        assertTrue(source.queries.isEmpty())
+    }
+
+    @Test
+    fun otherSourcesWaitForTheAppSourceSoEnterNeverOpensASettingFirst() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val apps = FakeSource(Source.APP) { gate.await(); listOf(zalo) }
+        val settings = FakeSource(Source.SETTING) { listOf(result("s", "Zoom", Source.SETTING)) }
+        val vm = vm(listOf(apps, settings))
+        vm.onQuery("z")
+        assertTrue(vm.state.value.results.isEmpty())
+        gate.complete(Unit)
+        assertEquals(listOf("app:zalo", "s"), vm.state.value.results.map { it.key })
+    }
 }

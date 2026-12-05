@@ -39,11 +39,12 @@ class FileSource(context: Context) : SearchSource {
             putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(SqlLike.pattern(query)))
             putStringArray(ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(MediaStore.Files.FileColumns.DATE_MODIFIED))
             putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
-            putInt(ContentResolver.QUERY_ARG_LIMIT, PROVIDER_ROWS)
         }
         val out = ArrayList<SearchResult>()
         app.contentResolver.query(files, cols, args, null)?.use { c ->
-            while (c.moveToNext() && out.size < MAX_RESULTS) {
+            // The LIKE pattern over-matches, so walk newest-first until enough real hits are found.
+            var scanned = 0
+            while (c.moveToNext() && out.size < MAX_RESULTS && scanned++ < SCAN_CAP) {
                 val name = c.getString(1) ?: continue
                 if (!SqlLike.matches(query, name)) continue
                 val id = c.getLong(0)
@@ -61,7 +62,7 @@ class FileSource(context: Context) : SearchSource {
     }
 
     private companion object {
-        const val PROVIDER_ROWS = 200
+        const val SCAN_CAP = 5_000
         const val MAX_RESULTS = 20
     }
 }

@@ -1,6 +1,7 @@
 package dev.foldbar.search
 
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -49,6 +50,11 @@ class AppSource(context: Context) : SearchSource {
         index = null
     }
 
+    /** Build the index ahead of the first keystroke. */
+    suspend fun warmUp() {
+        entries()
+    }
+
     fun entry(packageName: String): Entry? = index?.firstOrNull { it.packageName == packageName }
 
     suspend fun entries(): List<Entry> = index ?: withContext(Dispatchers.IO) { build().also { index = it } }
@@ -76,19 +82,30 @@ class AppSource(context: Context) : SearchSource {
         val flags = PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DISABLED_COMPONENTS.toLong())
         return pm.queryIntentActivities(launcher, flags)
             .filter { it.activityInfo.packageName != app.packageName }
-            .map { info ->
+            .mapNotNull { info ->
                 val ai = info.activityInfo
+                val appDisabled = !ai.applicationInfo.enabled ||
+                    pm.getApplicationEnabledSetting(ai.packageName) >= PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                val componentEnabled = when (pm.getComponentEnabledSetting(ComponentName(ai.packageName, ai.name))) {
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+                    PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> ai.enabled
+                    else -> false
+                }
+                // MATCH_DISABLED_COMPONENTS also returns switched-off icon aliases of working apps;
+                // those cannot be opened, so only a wholly disabled app is kept in its disabled form.
+                if (!appDisabled && !componentEnabled) return@mapNotNull null
                 val label = info.loadLabel(pm).toString()
-                Entry(
+                componentEnabled to Entry(
                     packageName = ai.packageName,
                     activity = ai.name,
                     label = label,
                     normalized = Normalizer.normalize(label),
-                    disabled = !ai.applicationInfo.enabled ||
-                        pm.getApplicationEnabledSetting(ai.packageName) >= PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    disabled = appDisabled,
                     isSystem = ai.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0,
                 )
             }
+            .sortedByDescending { it.first }
+            .map { it.second }
             .distinctBy { it.packageName }
     }
 }

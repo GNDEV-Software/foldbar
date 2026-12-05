@@ -9,19 +9,24 @@ object Ranker {
         usageCount: (String) -> Int,
         perSourceLimit: Int = 4,
     ): List<SearchResult> {
-        // Apps always lead; within apps and within the rest, the usage-boosted score decides.
-        val order = compareBy<Pair<SearchResult, Int>> { if (it.first.source == Source.APP) 0 else 1 }
-            .thenByDescending { it.second }
-            .thenBy { it.first.source.ordinal }
-            .thenBy { it.first.title }
+        class Scored(val result: SearchResult, val boosted: Int, val opens: Int)
+        // Apps always lead; then the usage-boosted score; past the boost cap, the more opened one wins.
+        val order = compareBy<Scored> { if (it.result.source == Source.APP) 0 else 1 }
+            .thenByDescending { it.boosted }
+            .thenByDescending { it.opens }
+            .thenBy { it.result.source.ordinal }
+            .thenBy { it.result.title }
         return results
             .groupBy { it.key }
             .map { (_, same) -> same.maxBy { it.score } }
-            .map { it to it.score + usageCount(it.key).coerceIn(0, USAGE_CAP) * USAGE_WEIGHT }
+            .map {
+                val opens = usageCount(it.key).coerceAtLeast(0)
+                Scored(it, it.score + opens.coerceAtMost(USAGE_CAP) * USAGE_WEIGHT, opens)
+            }
             .sortedWith(order)
-            .groupBy { it.first.source }
+            .groupBy { it.result.source }
             .flatMap { (_, ofSource) -> ofSource.take(perSourceLimit) }
             .sortedWith(order)
-            .map { it.first }
+            .map { it.result }
     }
 }

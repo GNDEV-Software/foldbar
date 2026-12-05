@@ -22,6 +22,9 @@ object SqlLike {
         return sb.append('%').toString()
     }
 
-    fun matches(query: String, text: String): Boolean =
-        Normalizer.normalize(text).contains(Normalizer.normalize(query))
+    fun matches(query: String, text: String): Boolean {
+        val q = Normalizer.normalize(query)
+        // an empty needle is "contained" in everything; a query of bare marks must match nothing
+        return q.isNotEmpty() && Normalizer.normalize(text).contains(q)
+    }
 }
