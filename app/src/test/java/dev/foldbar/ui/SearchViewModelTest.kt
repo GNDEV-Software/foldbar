@@ -108,4 +108,35 @@ class SearchViewModelTest {
         assertEquals(listOf("app:other"), s.results.map { it.key })
         assertFalse(s.finished)
     }
+
+    @Test
+    fun sourceMissingPermissionIsNotSearchedAndListed() = runTest {
+        val contacts = FakeSource(Source.CONTACT, permission = "android.permission.READ_CONTACTS") { listOf(result("c", "Zach", Source.CONTACT)) }
+        val vm = vm(listOf(contacts, FakeSource(Source.APP) { listOf(zalo) }))
+        vm.onQuery("za")
+        assertTrue(contacts.queries.isEmpty())
+        assertEquals(listOf(Source.CONTACT), vm.state.value.permissionRows)
+        assertEquals(listOf("app:zalo"), vm.state.value.results.map { it.key })
+    }
+
+    @Test
+    fun securityExceptionBecomesPermissionRow() = runTest {
+        val vm = vm(listOf(
+            FakeSource(Source.MESSAGE) { throw SecurityException("revoked") },
+            FakeSource(Source.APP) { listOf(zalo) },
+        ))
+        vm.onQuery("za")
+        assertEquals(listOf(Source.MESSAGE), vm.state.value.permissionRows)
+        assertEquals(listOf("app:zalo"), vm.state.value.results.map { it.key })
+    }
+
+    @Test
+    fun permissionRowDisappearsOnceGranted() = runTest {
+        val contacts = FakeSource(Source.CONTACT, permission = "android.permission.READ_CONTACTS") { emptyList() }
+        val vm = vm(listOf(contacts))
+        vm.onQuery("za")
+        contacts.permission = null
+        vm.onQuery("zal")
+        assertTrue(vm.state.value.permissionRows.isEmpty())
+    }
 }

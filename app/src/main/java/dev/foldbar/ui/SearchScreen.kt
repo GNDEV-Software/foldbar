@@ -77,6 +77,7 @@ fun SearchScreen(
     onTap: (SearchResult) -> Unit,
     onLongPress: (SearchResult) -> Unit,
     onDismiss: () -> Unit,
+    onGrant: (Source) -> Unit = {},
     extraRows: @Composable () -> Unit = {},
 ) {
     val focus = remember { FocusRequester() }
@@ -141,6 +142,14 @@ fun SearchScreen(
                     )
                 }
                 extraRows()
+                for (source in state.permissionRows) {
+                    Text(
+                        "Cấp quyền để tìm ${source.label()}",
+                        Modifier.fillMaxWidth().clickable { onGrant(source) }.padding(horizontal = 20.dp, vertical = 10.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
                 if (state.query.isBlank() && state.results.isNotEmpty()) {
                     Text(
                         "Gần đây",

@@ -46,20 +46,30 @@ class SearchViewModel(
         searchJob?.cancel()
         val query = text.trim()
         if (query.isEmpty()) {
-            _state.update { it.copy(query = text, results = usage.recent(RECENT_LIMIT), message = null) }
+            _state.update {
+                it.copy(query = text, results = usage.recent(RECENT_LIMIT), message = null, permissionRows = emptyList())
+            }
             return
         }
-        _state.update { it.copy(query = text, message = null) }
+        val eligible = sources.filter { query.length >= it.minQueryLength }
+        val (blocked, searchable) = eligible.partition { it.missingPermission() != null }
+        val denied = blocked.map { it.source }.toMutableList()
+        _state.update { it.copy(query = text, message = null, permissionRows = denied.toList()) }
         // Sources run concurrently; whatever returns first is shown first, slower ones merge in.
         searchJob = scope.launch {
             val found = mutableListOf<SearchResult>()
-            fun publish() = _state.update { it.copy(results = Ranker.rank(found, usage::count)) }
-            sources.filter { query.length >= it.minQueryLength }.map { source ->
+            fun publish() = _state.update {
+                it.copy(results = Ranker.rank(found, usage::count), permissionRows = denied.sorted())
+            }
+            searchable.map { source ->
                 launch {
                     val part = try {
                         source.search(query)
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (e: SecurityException) {
+                        denied += source.source // permission revoked while the panel was open
+                        emptyList()
                     } catch (e: Exception) {
                         emptyList() // one broken source must not take the others down
                     }
@@ -70,6 +80,9 @@ class SearchViewModel(
             publish()
         }
     }
+
+    /** Run the current query again, e.g. after a permission was granted. */
+    fun refresh() = onQuery(_state.value.query)
 
     fun onSubmit() {
         _state.value.results.firstOrNull()?.let(::onTap)
