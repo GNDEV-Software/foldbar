@@ -84,6 +84,8 @@ class SearchViewModel(
     /** Run the current query again, e.g. after a permission was granted. */
     fun refresh() = onQuery(_state.value.query)
 
+    fun showMessage(text: String?) = _state.update { it.copy(message = text) }
+
     fun onSubmit() {
         _state.value.results.firstOrNull()?.let(::onTap)
     }

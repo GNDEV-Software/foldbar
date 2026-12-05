@@ -1,6 +1,9 @@
 package dev.foldbar.ui
 
 import android.content.Context
+import android.provider.Settings
+import dev.foldbar.root.AppActions
+import dev.foldbar.root.RootShell
 import dev.foldbar.search.AppSource
 import dev.foldbar.search.ContactSource
 import dev.foldbar.search.FileSource
@@ -19,6 +22,22 @@ object Graph {
         val contacts = ContactSource(context)
         val sources: List<SearchSource> =
             listOf(apps, SettingSource(context), contacts, FileSource(context), MessageSource(context, contacts))
+
+        /** Apps Foldbar refuses to disable, uninstall or wipe (spec 5.5). */
+        val actions = AppActions(
+            shell = { RootShell.run(it) },
+            protectedPackages = setOfNotNull(
+                "dev.foldbar", "com.sec.android.app.launcher", "com.android.systemui", "com.android.settings",
+                "me.weishu.kernelsu", "android",
+                Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+                    ?.substringBefore('/')?.takeIf { it.isNotBlank() },
+            ),
+        )
+
+        @Volatile private var root = false
+
+        /** Asked each time until it succeeds, so granting root later needs no restart. */
+        suspend fun rootAvailable(): Boolean = root || RootShell.available().also { root = it }
     }
 
     fun get(context: Context): Holder =

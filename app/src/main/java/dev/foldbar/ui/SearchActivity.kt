@@ -13,6 +13,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import dev.foldbar.core.search.SearchResult
 import dev.foldbar.search.Opener
 
 class SearchActivity : ComponentActivity() {
@@ -29,15 +32,23 @@ class SearchActivity : ComponentActivity() {
             FoldbarTheme {
                 val state by vm.state.collectAsState()
                 LaunchedEffect(state.finished) { if (state.finished) close() }
+                val scope = rememberCoroutineScope()
+                val actions = remember { AppActionsController(this, graph, vm, scope) }
+                val tap: (SearchResult) -> Unit = { if (it.disabled) actions.tapDisabled(it) else vm.onTap(it) }
                 SearchScreen(
                     state = state,
                     onQuery = vm::onQuery,
-                    onSubmit = vm::onSubmit,
-                    onTap = vm::onTap,
-                    onLongPress = {},
+                    onSubmit = {
+                        val first = state.results.firstOrNull()
+                        if (first?.disabled == true) actions.tapDisabled(first) else vm.onSubmit()
+                    },
+                    onTap = tap,
+                    onLongPress = actions::longPress,
                     onDismiss = ::close,
                     onGrant = ::grant,
+                    extraRows = { UndoRow(actions) },
                 )
+                AppActionsSheet(actions)
             }
         }
     }
