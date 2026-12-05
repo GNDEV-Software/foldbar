@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreInterceptKeyBeforeSoftKeyboard
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
@@ -83,6 +84,7 @@ fun FoldbarTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = colors, content = content)
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun SearchScreen(
     state: SearchState,
@@ -146,6 +148,13 @@ fun SearchScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .focusRequester(focus)
+                            // Back closes the panel at once, instead of only hiding the keyboard first
+                            .onPreInterceptKeyBeforeSoftKeyboard { e ->
+                                if (e.key == Key.Back) {
+                                    if (e.type == KeyEventType.KeyUp) onDismiss()
+                                    true
+                                } else false
+                            }
                             .onPreviewKeyEvent { e ->
                                 when (e.key) {
                                     Key.Enter, Key.NumPadEnter -> {

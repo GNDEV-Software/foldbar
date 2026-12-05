@@ -239,11 +239,16 @@ dùng thêm nếu thật cần.
 
 ## 9. Rủi ro còn mở
 
-- **`su` từ app chưa kiểm chứng.** Trên máy này `su` từ adb shell không chạy. Nếu `su` từ app cũng
-  không chạy ở Jailbreak mode thì mục 5.5 dừng ở đường không-root (hộp thoại gỡ của hệ thống và
-  Thông tin ứng dụng; Disable và Xoá data hiện mờ kèm lý do). **Chủ máy đã quyết (2026-12-05):
-  bản này dừng ở đó.** Không mở rộng hook sang `system_server` hay tìm đường root khác trong bản
-  này. Kiểm ở bước 1.
+- **`su` từ app: đã kiểm 2026-12-05, không chạy.** Sau khi chủ máy báo đã cấp quyền cho Foldbar
+  trong KernelSU, app gọi `su -c id` vẫn nhận `Cannot run program "su": No such file or directory`
+  (máy không có `/system/bin/su` cho app; `su` từ adb shell cũng vậy). Theo quyết định của chủ máy
+  (2026-12-05) mục 5.5 chạy đường không-root: Gỡ app mở hộp thoại gỡ của hệ thống, Thông tin ứng
+  dụng mở trang của hệ thống, Disable và Xoá data hiện mờ kèm lý do. App hỏi lại `su` mỗi lần mở
+  menu, nên nếu sau này `su` dùng được thì các mục đó tự sáng lên, không cần sửa code. Không mở rộng
+  hook sang `system_server` hay tìm đường root khác trong bản này.
+- **Bổ sung của chủ máy khi build (2026-12-05):** kết quả có icon; App luôn đứng trước mọi nguồn
+  khác, app mở nhiều lên trước; dòng đầu được chọn sẵn và Enter mở dòng đang chọn; phím mũi tên
+  lên/xuống và Tab đổi dòng chọn.
 - **Hook có thể bắt nhầm.** Mới thử bằng cú vuốt giả lập và chủ máy thử tay thấy ổn; chưa rà hết
   các chỗ launcher gọi `onStatusBarTouchEvent`.
 - **Cập nhật One UI Home** có thể đổi đường xử lý cử chỉ. Khi đó hook im lặng, app vẫn mở bằng icon.
