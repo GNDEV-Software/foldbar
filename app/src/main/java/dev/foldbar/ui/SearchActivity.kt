@@ -82,7 +82,10 @@ class SearchActivity : ComponentActivity() {
                 val view = View(this)
                 content.addView(view, 0, FrameLayout.LayoutParams(0, 0))
                 val corner = PANEL_CORNER_DP * resources.displayMetrics.density
-                blurOn = SamsungBlur.apply(view, SAMSUNG_BLUR_RADIUS, glassTint(), corner)
+                // extras only for tuning the look from adb; normal launches use the defaults
+                val preset = intent.getStringExtra("blur_preset") ?: glassPreset()
+                val tint = intent.getFloatExtra("glass_tint", GLASS_TINT)
+                blurOn = SamsungBlur.apply(view, SAMSUNG_BLUR_RADIUS, glassTint(tint), corner, preset)
                 if (blurOn) blurView = view else content.removeView(view)
             }
         }
@@ -178,12 +181,16 @@ class SearchActivity : ComponentActivity() {
      * The blur is tinted with the theme's panel colour, so at 100 % the panel is frosted glass in the
      * phone's colours rather than raw wallpaper, and text on it keeps its contrast.
      */
-    private fun glassTint(): Int {
-        val dark = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
-            android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val scheme = if (dark) androidx.compose.material3.dynamicDarkColorScheme(this) else androidx.compose.material3.dynamicLightColorScheme(this)
-        return scheme.surfaceContainer.copy(alpha = GLASS_TINT).toArgb()
+    private fun glassTint(alpha: Float): Int {
+        val scheme = if (isDark()) androidx.compose.material3.dynamicDarkColorScheme(this) else androidx.compose.material3.dynamicLightColorScheme(this)
+        return scheme.surfaceContainer.copy(alpha = alpha).toArgb()
     }
+
+    /** One UI's own frosted glass for the theme: lifts a light panel, deepens a dark one. */
+    private fun glassPreset() = if (isDark()) "BLUR_UI_HIGH_ULTRA_THICK_DARK" else "BLUR_UI_HIGH_ULTRA_THICK_LIGHT"
+
+    private fun isDark() = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES
 
     /** Keeps the blur view exactly under the panel as it animates in and grows with the results. */
     private fun placeBlur(bounds: androidx.compose.ui.geometry.Rect) {
@@ -308,11 +315,11 @@ class SearchActivity : ComponentActivity() {
         /** The panel's corner radius, which the blur under it follows. */
         const val PANEL_CORNER_DP = 32f
         /**
-         * Strength of the theme tint inside the blur. Measured on the phone: at 0.55 a dark wallpaper
-         * blurred to a mid grey-blue where secondary text fell to about 2:1, so the glass is tinted
-         * firmly to the theme's light (or dark) panel colour.
+         * Strength of the theme tint inside One UI's ultra-thick glass. Measured on the phone: beyond
+         * about 0.6 the backdrop barely lightens further, so readability comes from the text colours
+         * (see glassText) rather than from tinting the glass towards opaque.
          */
-        const val GLASS_TINT = 0.78f
+        const val GLASS_TINT = 0.6f
         /** One UI's blur radius runs on its own scale. */
         const val SAMSUNG_BLUR_RADIUS = 160
     }

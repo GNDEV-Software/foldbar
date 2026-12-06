@@ -110,6 +110,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 
@@ -168,6 +169,23 @@ private fun typographyFor(font: FontChoice, size: TextSize): Typography {
         labelLarge = base.labelLarge.fit(),
         labelMedium = base.labelMedium.fit(),
         labelSmall = base.labelSmall.fit(),
+    )
+}
+
+/**
+ * Text colours for a panel that is [fill] solid. Over glass the backdrop is a mid-tone, so text moves
+ * towards black (light theme) or white (dark theme) as the panel gets clearer, as ColorOS and One UI
+ * do on their frosted panels; secondary text joins the main colour. Measured on the phone at 100 %.
+ */
+fun glassText(scheme: androidx.compose.material3.ColorScheme, fill: Float): androidx.compose.material3.ColorScheme {
+    if (fill >= 1f) return scheme
+    val ink = if (scheme.surface.luminance() > 0.5f) Color.Black else Color.White
+    val k = 0.75f * (1f - fill)
+    val main = androidx.compose.ui.graphics.lerp(scheme.onSurface, ink, k)
+    return scheme.copy(
+        onSurface = main,
+        onSurfaceVariant = androidx.compose.ui.graphics.lerp(main, scheme.onSurfaceVariant, fill),
+        onPrimaryContainer = androidx.compose.ui.graphics.lerp(scheme.onPrimaryContainer, ink, k),
     )
 }
 
@@ -272,8 +290,7 @@ fun SearchScreen(
             androidx.compose.runtime.CompositionLocalProvider(LocalPanelFill provides fill) {
             // The more see-through the panel, the closer secondary text moves to the main text colour,
             // so hints, labels and subtitles keep their contrast over the glass.
-            val scheme = MaterialTheme.colorScheme
-            MaterialTheme(colorScheme = scheme.copy(onSurfaceVariant = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, fill))) {
+            MaterialTheme(colorScheme = glassText(MaterialTheme.colorScheme, fill)) {
             Column(Modifier.padding(top = 8.dp)) {
                 // The search field: a pill inside the panel, outlined in the accent colour while typing.
                 val typingNow = state.query.isNotEmpty()
@@ -534,7 +551,7 @@ fun ResultRow(r: SearchResult, selected: Boolean, onClick: () -> Unit, onLongCli
         Text(
             r.source.label(),
             style = MaterialTheme.typography.labelSmall,
-            color = if (selected) colors.onPrimaryContainer.copy(alpha = 0.8f) else colors.onSurfaceVariant,
+            color = if (selected) colors.onPrimaryContainer else colors.onSurfaceVariant,
             maxLines = 1,
         )
         }
