@@ -73,12 +73,19 @@ class SearchActivity : ComponentActivity() {
         }
         graph.scope.launch { graph.rootAvailable() } // learn early whether root can reach Samsung Reminder
         if (config.panelStyle == PanelStyle.BLUR) {
-            // Blur what is behind the panel. Android turns cross-window blur off at times (battery
-            // saver, some power modes); the listener answers at once and on every change, and the
-            // panel goes opaque whenever blur is off.
-            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            window.attributes = window.attributes.apply { blurBehindRadius = BLUR_RADIUS }
-            windowManager.addCrossWindowBlurEnabledListener(mainExecutor, blurListener)
+            if (!windowManager.isCrossWindowBlurEnabled) {
+                // Samsung phones switch Android's blur off and offer their own; it blurs whatever
+                // lies behind the window's root view, which covers the whole screen.
+                window.decorView.post { blurOn = SamsungBlur.apply(window.decorView, SAMSUNG_BLUR_RADIUS, 0) }
+            } else {
+                // Blur what is behind the panel. Android turns cross-window blur off at times (battery
+                // saver, some power modes); the listener answers at once and on every change, and the
+                // panel goes opaque whenever blur is off.
+                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                window.attributes = window.attributes.apply { blurBehindRadius = BLUR_RADIUS }
+                windowManager.addCrossWindowBlurEnabledListener(mainExecutor, blurListener)
+                androidBlur = true
+            }
         }
         vm = SearchViewModel(
             graph.sources.filter { it.source !in config.hiddenSources }, graph.usage, { Opener.open(this, it) },
@@ -165,9 +172,10 @@ class SearchActivity : ComponentActivity() {
 
     private var blurOn by mutableStateOf(false)
     private val blurListener = java.util.function.Consumer<Boolean> { blurOn = it }
+    private var androidBlur = false
 
     override fun onDestroy() {
-        if (config.panelStyle == PanelStyle.BLUR) windowManager.removeCrossWindowBlurEnabledListener(blurListener)
+        if (androidBlur) windowManager.removeCrossWindowBlurEnabledListener(blurListener)
         if (::vm.isInitialized) vm.cancel()
         super.onDestroy()
     }
@@ -272,5 +280,7 @@ class SearchActivity : ComponentActivity() {
     private companion object {
         /** In pixels; strong enough that the screen behind reads as colour, not content. */
         const val BLUR_RADIUS = 90
+        /** One UI's blur radius runs on its own scale. */
+        const val SAMSUNG_BLUR_RADIUS = 160
     }
 }
