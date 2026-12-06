@@ -80,15 +80,13 @@ class SearchActivity : ComponentActivity() {
             window.decorView.post {
                 if (isFinishing || isDestroyed) return@post
                 val content = findViewById<ViewGroup>(android.R.id.content)
-                // drawn like any view, so One UI refreshes the blurred area whenever it moves or resizes
-                val view = View(this).apply { setWillNotDraw(false) }
+                val view = newBlurView()
                 content.addView(view, 0, FrameLayout.LayoutParams(0, 0))
                 val corner = PANEL_CORNER_DP * resources.displayMetrics.density
                 // extras only for tuning the look from adb; normal launches use the defaults
                 val preset = intent.getStringExtra("blur_preset")?.takeIf { it != "NONE" }
                 val tint = intent.getFloatExtra("glass_tint", GLASS_TINT)
-                applyBlur = { SamsungBlur.apply(view, intent.getIntExtra("blur_radius", SAMSUNG_BLUR_RADIUS), glassTint(tint), corner, preset) }
-                blurOn = applyBlur?.invoke() == true
+                blurOn = SamsungBlur.apply(view, intent.getIntExtra("blur_radius", SAMSUNG_BLUR_RADIUS), glassTint(tint), corner, preset)
                 if (blurOn) {
                     blurView = view
                     // the panel may have reported where it is before this view existed
@@ -224,15 +222,14 @@ class SearchActivity : ComponentActivity() {
             view.layoutParams = lp
             // One UI redraws the blur only when the view itself is drawn again
             view.invalidate()
-            // When the panel resizes many times in a row (fast typing), One UI can keep the blurred area
-            // of an earlier size. Once the size has held still for a moment, the blur is set again.
-            view.removeCallbacks(reblur)
-            view.postDelayed(reblur, REBLUR_DELAY_MS)
         }
     }
 
-    private var applyBlur: (() -> Boolean)? = null
-    private val reblur = Runnable { applyBlur?.invoke() }
+
+    /** Drawn like any view, so One UI refreshes the blurred area whenever it moves or resizes. */
+    private fun newBlurView() = View(this).apply { setWillNotDraw(false) }
+
+
 
     private var blurMovePending = false
 
@@ -342,7 +339,6 @@ class SearchActivity : ComponentActivity() {
         /** In pixels; strong enough that the screen behind reads as colour, not content. */
         /** The panel's corner radius, which the blur under it follows. */
         const val PANEL_CORNER_DP = 32f
-        const val REBLUR_DELAY_MS = 150L
         /**
          * Strength of the theme tint inside the glass. Measured on the phone over the app drawer at
          * 100 %: with glassText this keeps every line of text at 4.8:1 or better while icons behind

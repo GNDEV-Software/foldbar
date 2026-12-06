@@ -479,7 +479,9 @@ fun SearchScreen(
                             modifier = Modifier.animateItem(
                                 fadeInSpec = tween(200),
                                 placementSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                                fadeOutSpec = tween(120),
+                                // No fade-out: in a list that sizes to its content, rows still fading out
+                                // kept the panel at its old height after fast typing (seen on the phone).
+                                fadeOutSpec = null,
                             ),
                         )
                     }
