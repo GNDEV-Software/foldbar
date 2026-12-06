@@ -18,9 +18,10 @@ class LaunchActivity : Activity() {
         val homes = packageManager.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.ResolveInfoFlags.of(0),
         ).map { it.activityInfo.packageName }.toSet()
-        val hidden = intent.flags and Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS != 0
+        // One UI Home sends the tapped icon's position; its launches for One Hand Operation+ carry none
+        val fromIcon = intent.sourceBounds != null
         Log.i("Foldbar", "launch from=${referrer?.host} flags=0x${Integer.toHexString(intent.flags)} bounds=${intent.sourceBounds}")
-        val target = when (launchTarget(ConfigStore(this).load().setupDone, referrer?.host, homes, hidden)) {
+        val target = when (launchTarget(ConfigStore(this).load().setupDone, referrer?.host, homes, fromIcon)) {
             LaunchTarget.SETUP -> SetupActivity::class.java
             LaunchTarget.SETTINGS -> SettingsActivity::class.java
             LaunchTarget.SEARCH -> SearchActivity::class.java

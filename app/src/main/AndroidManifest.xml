@@ -37,8 +37,10 @@
             android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"
-            android:taskAffinity=""
+            android:taskAffinity="dev.foldbar.launch"
             android:theme="@style/Theme.Foldbar">
+            <!-- Its own task affinity: sharing the search panel's ("") let a search task left in the
+                 background swallow an icon tap, so the panel came up instead of settings. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
