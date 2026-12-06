@@ -78,15 +78,24 @@ class SearchActivity : ComponentActivity() {
             // Only the panel is blurred, never the whole screen: a bare view sits right under the
             // panel, kept to its size and corners, and One UI blurs whatever lies behind that view.
             window.decorView.post {
+                if (isFinishing || isDestroyed) return@post
                 val content = findViewById<ViewGroup>(android.R.id.content)
-                val view = View(this)
+                // drawn like any view, so One UI refreshes the blurred area whenever it moves or resizes
+                val view = View(this).apply { setWillNotDraw(false) }
                 content.addView(view, 0, FrameLayout.LayoutParams(0, 0))
                 val corner = PANEL_CORNER_DP * resources.displayMetrics.density
                 // extras only for tuning the look from adb; normal launches use the defaults
                 val preset = intent.getStringExtra("blur_preset")?.takeIf { it != "NONE" }
                 val tint = intent.getFloatExtra("glass_tint", GLASS_TINT)
-                blurOn = SamsungBlur.apply(view, intent.getIntExtra("blur_radius", SAMSUNG_BLUR_RADIUS), glassTint(tint), corner, preset)
-                if (blurOn) blurView = view else content.removeView(view)
+                applyBlur = { SamsungBlur.apply(view, intent.getIntExtra("blur_radius", SAMSUNG_BLUR_RADIUS), glassTint(tint), corner, preset) }
+                blurOn = applyBlur?.invoke() == true
+                if (blurOn) {
+                    blurView = view
+                    // the panel may have reported where it is before this view existed
+                    lastBounds?.let(::placeBlur)
+                } else {
+                    content.removeView(view)
+                }
             }
         }
         vm = SearchViewModel(
@@ -176,6 +185,7 @@ class SearchActivity : ComponentActivity() {
 
     private var blurOn by mutableStateOf(false)
     private var blurView: View? = null
+    private var lastBounds: androidx.compose.ui.geometry.Rect? = null
 
     /**
      * The blur is tinted with the theme's panel colour, so at 100 % the panel is frosted glass in the
@@ -191,19 +201,40 @@ class SearchActivity : ComponentActivity() {
 
     /** Keeps the blur view exactly under the panel as it animates in and grows with the results. */
     private fun placeBlur(bounds: androidx.compose.ui.geometry.Rect) {
+        lastBounds = bounds
         val view = blurView ?: return
-        val lp = view.layoutParams as FrameLayout.LayoutParams
-        val w = bounds.width.toInt()
-        val h = bounds.height.toInt()
-        val x = bounds.left.toInt()
-        val y = bounds.top.toInt()
-        if (lp.width == w && lp.height == h && lp.leftMargin == x && lp.topMargin == y) return
-        lp.width = w
-        lp.height = h
-        lp.leftMargin = x
-        lp.topMargin = y
-        view.layoutParams = lp
+        // Compose reports this in the middle of a layout pass, when a resize request can be dropped -
+        // and on the last frame of the shrink there is no later frame to catch up. So the move is
+        // posted, and the newest bounds win.
+        if (blurMovePending) return
+        blurMovePending = true
+        view.post {
+            blurMovePending = false
+            val b = lastBounds ?: return@post
+            val lp = view.layoutParams as FrameLayout.LayoutParams
+            val w = b.width.toInt()
+            val h = b.height.toInt()
+            val x = b.left.toInt()
+            val y = b.top.toInt()
+            if (lp.width == w && lp.height == h && lp.leftMargin == x && lp.topMargin == y) return@post
+            lp.width = w
+            lp.height = h
+            lp.leftMargin = x
+            lp.topMargin = y
+            view.layoutParams = lp
+            // One UI redraws the blur only when the view itself is drawn again
+            view.invalidate()
+            // When the panel resizes many times in a row (fast typing), One UI can keep the blurred area
+            // of an earlier size. Once the size has held still for a moment, the blur is set again.
+            view.removeCallbacks(reblur)
+            view.postDelayed(reblur, REBLUR_DELAY_MS)
+        }
     }
+
+    private var applyBlur: (() -> Boolean)? = null
+    private val reblur = Runnable { applyBlur?.invoke() }
+
+    private var blurMovePending = false
 
     override fun onDestroy() {
         if (::vm.isInitialized) vm.cancel()
@@ -311,6 +342,7 @@ class SearchActivity : ComponentActivity() {
         /** In pixels; strong enough that the screen behind reads as colour, not content. */
         /** The panel's corner radius, which the blur under it follows. */
         const val PANEL_CORNER_DP = 32f
+        const val REBLUR_DELAY_MS = 150L
         /**
          * Strength of the theme tint inside the glass. Measured on the phone over the app drawer at
          * 100 %: with glassText this keeps every line of text at 4.8:1 or better while icons behind

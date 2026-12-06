@@ -152,12 +152,13 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Slider(
-                            value = distance.toFloat(),
-                            onValueChange = { distance = (it / 10).roundToInt() * 10 },
-                            onValueChangeFinished = { onChange(config.copy(swipeDistanceDp = distance)) },
-                            valueRange = Config.MIN_SWIPE_DP.toFloat()..Config.MAX_SWIPE_DP.toFloat(),
+                        StepSlider(
+                            value = distance,
+                            range = Config.MIN_SWIPE_DP..Config.MAX_SWIPE_DP,
+                            step = 10,
                             enabled = config.swipeEnabled,
+                            onMove = { distance = it },
+                            onDone = { onChange(config.copy(swipeDistanceDp = it)) },
                         )
                         Row {
                             Text(tr("Ngắn", "Short"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -202,11 +203,12 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Slider(
-                            value = blur.toFloat(),
-                            onValueChange = { blur = (it / 5).roundToInt() * 5 },
-                            onValueChangeFinished = { onChange(config.copy(blurPercent = blur)) },
-                            valueRange = 0f..Config.MAX_BLUR_PERCENT.toFloat(),
+                        StepSlider(
+                            value = blur,
+                            range = 0..Config.MAX_BLUR_PERCENT,
+                            step = 5,
+                            onMove = { blur = it },
+                            onDone = { onChange(config.copy(blurPercent = it)) },
                         )
                         Row {
                             Text(tr("Đặc", "Solid"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -406,6 +408,27 @@ internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enabl
             } else null,
         )
     }
+}
+
+/**
+ * A slider in whole steps. Dragging only reports [onMove]; the value is handed to [onDone] once, when
+ * the finger lifts, so a drag does not save the setting on every frame.
+ */
+@Composable
+private fun StepSlider(value: Int, range: IntRange, step: Int, enabled: Boolean = true, onMove: (Int) -> Unit, onDone: (Int) -> Unit) {
+    val ticks = (range.last - range.first) / step - 1
+    val state = remember(range, step) { androidx.compose.material3.SliderState(value.toFloat(), ticks, range.first.toFloat()..range.last.toFloat()) }
+    if (state.value.roundToInt() != value) state.value = value.toFloat()
+    Slider(
+        state = state,
+        onValueChange = { v ->
+            val snapped = ((v / step).roundToInt() * step).coerceIn(range)
+            state.value = snapped.toFloat()
+            onMove(snapped)
+        },
+        enabled = enabled,
+        onValueChangeFinished = { onDone(state.value.roundToInt()) },
+    )
 }
 
 /** A row that shows the current value and opens a list to pick another. */

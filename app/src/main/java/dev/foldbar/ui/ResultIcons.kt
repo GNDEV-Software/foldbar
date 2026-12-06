@@ -18,6 +18,13 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import dev.foldbar.core.search.SearchResult
 import dev.foldbar.core.search.Source
 import dev.foldbar.core.search.Target
@@ -86,6 +93,15 @@ fun ResultIcon(result: SearchResult, modifier: Modifier = Modifier) {
         if (value == null) value = ResultIcons.load(context, result)
     }
     val bitmap = icon
-    if (bitmap != null) Image(bitmap, contentDescription = null, modifier = modifier.size(36.dp))
-    else Box(modifier.size(36.dp))
+    when {
+        bitmap != null -> Image(bitmap, contentDescription = null, modifier = modifier.size(36.dp))
+        // no calculator app on the phone: a drawn one, on a disc in the accent colour
+        result.source == Source.CALC -> Box(
+            modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(painterResource(dev.foldbar.R.drawable.ic_calc), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        else -> Box(modifier.size(36.dp))
+    }
 }
