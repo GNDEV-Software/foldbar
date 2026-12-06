@@ -3,15 +3,15 @@ package dev.foldbar.config
 import dev.foldbar.core.search.Source
 
 enum class FontChoice(val label: String) {
-    ONE_UI("One UI Sans (font của máy)"),
+    ONE_UI("Mặc định (One UI Sans)"),
     ROBOTO("Roboto"),
-    SERIF("Serif"),
-    MONO("Monospace"),
+    SERIF("Có chân (Serif)"),
+    MONO("Đơn cách (Monospace)"),
 }
 
 enum class TextSize(val label: String, val scale: Float) {
     SMALL("Nhỏ", 0.9f),
-    MEDIUM("Vừa", 1f),
+    MEDIUM("Trung bình", 1f),
     LARGE("Lớn", 1.15f),
     HUGE("Rất lớn", 1.3f),
 }

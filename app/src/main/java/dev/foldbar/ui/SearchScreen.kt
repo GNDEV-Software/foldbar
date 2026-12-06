@@ -69,6 +69,12 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import dev.foldbar.R
 import dev.foldbar.config.Config
 import dev.foldbar.core.text.CursorPad
 import dev.foldbar.config.FontChoice
@@ -83,11 +89,11 @@ import java.time.ZoneId
 import dev.foldbar.core.search.Source
 
 fun Source.label(): String = when (this) {
-    Source.APP -> "App"
-    Source.SETTING -> "Setting"
+    Source.APP -> "Ứng dụng"
+    Source.SETTING -> "Cài đặt"
     Source.CONTACT -> "Danh bạ"
     Source.MESSAGE -> "Tin nhắn"
-    Source.FILE -> "File"
+    Source.FILE -> "Tệp"
 }
 
 @Composable
@@ -195,7 +201,7 @@ fun SearchScreen(
                 Box(Modifier.weight(1f).padding(start = 20.dp, top = 18.dp, bottom = 18.dp)) {
                     if (state.query.isEmpty()) {
                         Text(
-                            "Tìm app, cài đặt, danh bạ, tin nhắn, file… hoặc gõ /",
+                            "Tìm ứng dụng, cài đặt, danh bạ, tin nhắn, tệp… hoặc gõ /",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -248,11 +254,16 @@ fun SearchScreen(
                             },
                     )
                 }
-                Text(
-                    "⚙",
-                    Modifier.clickable(onClick = onSettings).padding(horizontal = 18.dp, vertical = 14.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Icon(
+                    painterResource(R.drawable.ic_settings),
+                    contentDescription = "Cài đặt Foldbar",
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onSettings)
+                        .padding(10.dp)
+                        .size(22.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 }
                 HorizontalDivider()
