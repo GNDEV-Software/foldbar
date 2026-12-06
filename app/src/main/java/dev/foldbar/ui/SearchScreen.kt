@@ -120,6 +120,8 @@ fun Source.label(): String = when (this) {
     Source.CONTACT -> tr("Danh bạ", "Contacts")
     Source.MESSAGE -> tr("Tin nhắn", "Messages")
     Source.FILE -> tr("Tệp", "Files")
+    Source.WEB -> "Web"
+    Source.CALC -> tr("Máy tính", "Calculator")
 }
 
 @Composable

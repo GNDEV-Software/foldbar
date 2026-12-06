@@ -4,7 +4,16 @@ import kotlinx.serialization.Serializable
 
 /** Declaration order is the tie-break priority between sources. */
 @Serializable
-enum class Source { APP, SETTING, CONTACT, FILE, MESSAGE }
+enum class Source {
+    APP, SETTING, CONTACT, FILE, MESSAGE,
+    /** Made from the query itself, not found on the phone: searching the web for it. */
+    WEB,
+    /** Made from the query itself: the answer to the arithmetic typed. */
+    CALC;
+
+    /** Sources the owner can switch on and off; WEB and CALC are made from the query. */
+    val searchable: Boolean get() = this != WEB && this != CALC
+}
 
 @Serializable
 sealed interface Target {
@@ -18,6 +27,12 @@ sealed interface Target {
     data class Conversation(val address: String) : Target
     @Serializable
     data class FileItem(val contentUri: String, val mimeType: String?) : Target
+    /** Search the web for [query] with the phone's default search engine. */
+    @Serializable
+    data class WebSearch(val query: String) : Target
+    /** The answer [value] to [expression]; opening it copies the answer. */
+    @Serializable
+    data class Calculation(val expression: String, val value: String) : Target
 }
 
 @Serializable

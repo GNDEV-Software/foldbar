@@ -20,12 +20,37 @@ object Opener {
         // A viewer still "opens" a deleted file or contact, so check that the row is there first.
         val uri = (target as? Target.FileItem)?.contentUri ?: (target as? Target.Contact)?.lookupUri
         if (uri != null && !exists(context, Uri.parse(uri))) throw java.io.FileNotFoundException(uri)
-        context.startActivity(intentFor(target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        when (target) {
+            is Target.Calculation -> copy(context, target.value)
+            is Target.WebSearch -> webSearch(context, target.query)
+            else -> context.startActivity(intentFor(target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
         OpenOutcome.Opened
     } catch (e: Exception) {
         // ActivityNotFoundException, SecurityException, FileUriExposedException...
         Log.w("Foldbar", "open failed for $target", e)
         OpenOutcome.Failed(FAILED_MESSAGE)
+    }
+
+    /** The answer goes to the clipboard, ready to paste. */
+    private fun copy(context: Context, value: String) {
+        context.getSystemService(android.content.ClipboardManager::class.java)
+            .setPrimaryClip(android.content.ClipData.newPlainText("Foldbar", value))
+        android.widget.Toast.makeText(context, tr("Đã chép $value", "Copied $value"), android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    /**
+     * The phone's own web search (the app that answers ACTION_WEB_SEARCH, usually Google with the
+     * engine set there); with none, the default browser on a search page.
+     */
+    private fun webSearch(context: Context, query: String) {
+        val search = Intent(Intent.ACTION_WEB_SEARCH).putExtra(android.app.SearchManager.QUERY, query)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (search.resolveActivity(context.packageManager) != null) return context.startActivity(search)
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=" + Uri.encode(query)))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
     }
 
     private fun exists(context: Context, uri: Uri): Boolean =
@@ -46,5 +71,6 @@ object Opener {
         is Target.FileItem -> Intent(Intent.ACTION_VIEW)
             .setDataAndType(Uri.parse(target.contentUri), target.mimeType ?: "*/*")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        is Target.WebSearch, is Target.Calculation -> error("opened directly")
     }
 }

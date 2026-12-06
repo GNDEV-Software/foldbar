@@ -83,15 +83,22 @@ class SearchViewModel(
         val denied = blocked.map { it.source }.toMutableList()
         _state.update { it.copy(query = text, message = null, permissionRows = denied.toList()) }
         // Sources run concurrently; whatever returns first is shown first, slower ones merge in.
+        // Arithmetic gets its answer at once, at the top; the web search row comes next.
+        val calc = calculation(query)
         searchJob = scope.launch {
             val found = mutableListOf<SearchResult>()
+            var allAnswered = false
             // Apps rank first, so nothing is shown until the app source has answered: otherwise a fast
             // Enter right after opening could land on a setting that is about to be pushed down.
             var appsAnswered = searchable.none { it.source == Source.APP }
             fun publish() = _state.update {
                 if (!appsAnswered) return@update it
                 val ranked = Ranker.rank(found, usage::count)
-                it.copy(results = ranked, permissionRows = denied.sorted(), selected = clamp(it.selected, ranked.size))
+                // Searching the web is offered for arithmetic, and for a search that found nothing once
+                // every source has answered (not before, or it would flash up and vanish).
+                val web = webSearch(query).takeIf { calc != null || (allAnswered && ranked.isEmpty()) }
+                val rows = listOfNotNull(calc) + listOfNotNull(web) + ranked
+                it.copy(results = rows, permissionRows = denied.sorted(), selected = clamp(it.selected, rows.size))
             }
             searchable.map { source ->
                 launch {
@@ -110,6 +117,7 @@ class SearchViewModel(
                     publish()
                 }
             }.joinAll()
+            allAnswered = true
             publish()
         }
     }
@@ -158,7 +166,8 @@ class SearchViewModel(
     fun onTap(result: SearchResult) {
         when (val outcome = open(result.target)) {
             OpenOutcome.Opened -> {
-                usage.bump(result)
+                // rows made from the query itself are not things to come back to
+                if (result.source.searchable) usage.bump(result)
                 _state.update { it.copy(finished = true) }
             }
             is OpenOutcome.Failed -> {
@@ -175,7 +184,32 @@ class SearchViewModel(
         searchJob?.cancel()
     }
 
+    private fun webSearch(query: String) = SearchResult(
+        key = "web:$query",
+        source = Source.WEB,
+        title = query,
+        subtitle = dev.foldbar.core.text.tr("Tìm trên web", "Search the web"),
+        score = 0,
+        target = Target.WebSearch(query),
+    )
+
+    /** The answer row, when the query is arithmetic: an operator between numbers, not a bare number. */
+    private fun calculation(query: String): SearchResult? {
+        if (!query.any { it.isDigit() } || query.drop(1).none { it in OPERATORS }) return null
+        val value = dev.foldbar.core.calc.Calculator.evaluate(query) ?: return null
+        val answer = dev.foldbar.core.calc.Calculator.format(value)
+        return SearchResult(
+            key = "calc:$query",
+            source = Source.CALC,
+            title = answer,
+            subtitle = "$query =",
+            score = 0,
+            target = Target.Calculation(query, answer),
+        )
+    }
+
     private companion object {
         const val RECENT_LIMIT = 8
+        const val OPERATORS = "+-*/x×÷^%"
     }
 }

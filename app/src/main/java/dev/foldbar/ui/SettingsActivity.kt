@@ -217,7 +217,7 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
 
                 Section(tr("Nguồn tìm kiếm", "Search sources")) {
                     SwitchRow(tr("Ứng dụng", "Apps"), tr("Luôn bật", "Always on"), checked = true, enabled = false) {}
-                    for (source in Source.entries.filter { it != Source.APP }) {
+                    for (source in Source.entries.filter { it != Source.APP && it.searchable }) {
                         RowDivider()
                         SwitchRow(source.label(), null, source !in config.hiddenSources) { on ->
                             onChange(config.copy(hiddenSources = if (on) config.hiddenSources - source else config.hiddenSources + source))

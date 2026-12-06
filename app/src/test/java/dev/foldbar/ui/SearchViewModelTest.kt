@@ -56,6 +56,54 @@ class SearchViewModelTest {
     ) = SearchViewModel(sources, usage, open, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
 
     @Test
+    fun aSearchThatFindsNothingOffersToSearchTheWeb() = runTest {
+        val vm = vm(listOf(FakeSource(Source.APP) { emptyList() }))
+        vm.onQuery("thời tiết hà nội")
+        val rows = vm.state.value.results
+        assertEquals(1, rows.size)
+        assertEquals(Source.WEB, rows[0].source)
+        assertEquals(Target.WebSearch("thời tiết hà nội"), rows[0].target)
+    }
+
+    @Test
+    fun theWebRowWaitsForSlowSourcesAndStaysOutWhenSomethingMatches() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<List<SearchResult>>()
+        val vm = vm(listOf(FakeSource(Source.APP) { listOf(zalo) }, FakeSource(Source.CONTACT) { gate.await() }))
+        vm.onQuery("za")
+        assertEquals(listOf("app:zalo"), vm.state.value.results.map { it.key })
+        gate.complete(emptyList())
+        assertEquals(listOf("app:zalo"), vm.state.value.results.map { it.key })
+    }
+
+    @Test
+    fun mathShowsTheAnswerFirstAndAWebSearchNext() = runTest {
+        val vm = vm(listOf(FakeSource(Source.APP) { emptyList() }))
+        vm.onQuery("12*3+4")
+        val rows = vm.state.value.results
+        assertEquals(listOf(Source.CALC, Source.WEB), rows.map { it.source })
+        assertEquals("40", rows[0].title)
+        assertEquals(Target.Calculation("12*3+4", "40"), rows[0].target)
+        assertEquals(0, vm.state.value.selected)
+    }
+
+    @Test
+    fun aPlainNumberIsNotMath() = runTest {
+        val vm = vm(listOf(FakeSource(Source.APP) { emptyList() }))
+        vm.onQuery("2026")
+        assertEquals(listOf(Source.WEB), vm.state.value.results.map { it.source })
+    }
+
+    @Test
+    fun webAndMathRowsAreNotKeptInRecents() = runTest {
+        val usage = FakeUsage()
+        val vm = vm(listOf(FakeSource(Source.APP) { emptyList() }), usage)
+        vm.onQuery("2+2")
+        vm.state.value.results.forEach { vm.onTap(it) }
+        assertTrue(usage.bumped.isEmpty())
+        assertEquals(2, opened.size)
+    }
+
+    @Test
     fun typingShowsMatchingResults() = runTest {
         val vm = vm(listOf(FakeSource(Source.APP) { listOf(zalo) }))
         vm.onQuery("za")

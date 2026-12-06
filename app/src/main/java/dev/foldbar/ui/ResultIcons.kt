@@ -68,6 +68,10 @@ object ResultIcons {
                 Source.CONTACT -> handlerOf(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI))
                 Source.MESSAGE -> Telephony.Sms.getDefaultSmsPackage(context)
                 Source.FILE -> "com.sec.android.app.myfiles".takeIf { pm.getLaunchIntentForPackage(it) != null }
+                Source.WEB -> handlerOf(Intent(Intent.ACTION_WEB_SEARCH))
+                    ?: handlerOf(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://www.google.com")))
+                Source.CALC -> listOf("com.sec.android.app.popupcalculator", "com.google.android.calculator")
+                    .firstOrNull { pm.getLaunchIntentForPackage(it) != null }
             }
         }.getOrNull()
         synchronized(ownerOfSource) { ownerOfSource[result.source] = owner }
