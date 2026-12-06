@@ -35,8 +35,7 @@ class ConfigTest {
     @Test fun `setup state round trips and starts unfinished`() {
         assertEquals(false, Config().setupDone)
         assertEquals(null, Config().modeOverride)
-        assertEquals(true, Config().hideIconWithModule)
-        val c = Config(setupDone = true, modeOverride = dev.foldbar.core.setup.Mode.NO_ROOT, hideIconWithModule = false)
+        val c = Config(setupDone = true, modeOverride = dev.foldbar.core.setup.Mode.NO_ROOT)
         assertEquals(c, Config.fromMap(c.toMap()))
     }
 

@@ -2,8 +2,6 @@ package dev.foldbar.core.setup
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class LaunchTest {
     private val home = setOf("com.sec.android.app.launcher")
@@ -20,11 +18,4 @@ class LaunchTest {
         assertEquals(LaunchTarget.SEARCH, launchTarget(true, "com.samsung.android.sidegesturepad", home))
 
     @Test fun `an unknown opener gets settings`() = assertEquals(LaunchTarget.SETTINGS, launchTarget(true, null, home))
-
-    @Test fun `the icon is hidden only in root mode`() {
-        assertTrue(hideIcon(hideSetting = true, override = null))
-        assertTrue(hideIcon(hideSetting = true, override = Mode.ROOT))
-        assertFalse(hideIcon(hideSetting = true, override = Mode.NO_ROOT))
-        assertFalse(hideIcon(hideSetting = false, override = null))
-    }
 }

@@ -1,8 +1,6 @@
 package dev.foldbar.setup
 
 import android.app.Activity
-import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -27,16 +25,5 @@ class LaunchActivity : Activity() {
         startActivity(Intent(this, target))
         finish()
         overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
-    }
-}
-
-/** Makes One UI Home ask again for Foldbar's icon, so a change to hiding it shows at once. */
-object IconRefresh {
-    fun poke(context: Context) {
-        val pm = context.packageManager
-        val alias = ComponentName(context, "dev.foldbar.IconRefresh")
-        // switching any component of ours sends a package-changed notice that home apps act on
-        pm.setComponentEnabledSetting(alias, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-        pm.setComponentEnabledSetting(alias, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
     }
 }

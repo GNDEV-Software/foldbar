@@ -5,7 +5,7 @@ import android.content.ContentValues
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
-import dev.foldbar.core.setup.hideIcon
+import dev.foldbar.core.setup.swipeActive
 
 /**
  * Read-only window on the two gesture settings, for the hook that runs inside One UI Home and
@@ -19,8 +19,8 @@ class ConfigProvider : ContentProvider() {
         // only One UI Home asks, from the hook; its asking is how the setup screen knows the module runs
         if (callingPackage == HookStatus.LAUNCHER) HookStatus.markSeen(context)
         val config = ConfigStore(context).load()
-        return MatrixCursor(arrayOf(Config.SWIPE_ENABLED, Config.SWIPE_DISTANCE_DP, Config.HIDE_ICON)).apply {
-            addRow(arrayOf<Any>(if (config.swipeEnabled) 1 else 0, config.swipeDistanceDp, if (hideIcon(config.hideIconWithModule, config.modeOverride)) 1 else 0))
+        return MatrixCursor(arrayOf(Config.SWIPE_ENABLED, Config.SWIPE_DISTANCE_DP)).apply {
+            addRow(arrayOf<Any>(if (swipeActive(config.swipeEnabled, config.modeOverride)) 1 else 0, config.swipeDistanceDp))
         }
     }
 

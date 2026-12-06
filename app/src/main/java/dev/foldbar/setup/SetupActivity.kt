@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -67,7 +68,8 @@ import kotlinx.coroutines.launch
 /** What the setup screen shows; read again whenever the screen comes back to the front. */
 data class SetupState(
     val facts: DeviceFacts = DeviceFacts(),
-    val mode: Mode = Mode.NO_ROOT,
+    /** Null on a rooted phone until the owner picks root or One Hand Operation+. */
+    val mode: Mode? = Mode.NO_ROOT,
     val rootManager: String? = null,
     val goodLock: Boolean = false,
     val oneHand: Boolean = false,
@@ -100,7 +102,6 @@ class SetupActivity : ComponentActivity() {
                     state,
                     onMode = { mode ->
                         store.save(store.load().copy(modeOverride = mode))
-                        IconRefresh.poke(this) // the icon shows without root and hides with the module
                         scope.launch { refresh() }
                     },
                     onRoot = { scope.launch { requestRoot() } },
@@ -126,8 +127,9 @@ class SetupActivity : ComponentActivity() {
     private suspend fun refresh() {
         val config = store.load()
         val rootManager = ROOT_MANAGERS.firstOrNull { isInstalled(this, it) }
-        // In root mode this is also the root request: KernelSU answers at once, Magisk shows its prompt.
-        val wantsRoot = config.modeOverride != Mode.NO_ROOT && (rootManager != null || HookStatus.seenSinceBoot(this))
+        // On a rooted phone this is also the root request: KernelSU answers at once, Magisk shows its prompt.
+        // Root is asked for in both modes: disabling apps and Samsung Reminder use it either way.
+        val wantsRoot = rootManager != null || HookStatus.seenSinceBoot(this)
         val root = wantsRoot && Graph.get(this).rootAvailable()
         val facts = DeviceFacts(rootManager != null, root, HookStatus.seenSinceBoot(this))
         state = SetupState(
@@ -213,9 +215,11 @@ class SetupActivity : ComponentActivity() {
         }
     }
 
+    /** The first time, Done shows the search panel; coming back from settings it only returns there. */
     private fun finishSetup() {
-        store.save(store.load().copy(setupDone = true))
-        startActivity(Intent(this, SearchActivity::class.java))
+        val config = store.load()
+        store.save(config.copy(setupDone = true))
+        if (!config.setupDone) startActivity(Intent(this, SearchActivity::class.java))
         finish()
     }
 
@@ -245,15 +249,34 @@ fun SetupScreen(
                     Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp),
                     style = MaterialTheme.typography.titleLarge,
                 )
-                Row(Modifier.padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(start = 24.dp, end = 12.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        if (s.mode == Mode.ROOT) tr("Chế độ: có root", "Mode: rooted") else tr("Chế độ: không root", "Mode: no root"),
+                        when {
+                            !s.facts.rooted -> tr("Máy không có root · mở bằng One Hand Operation+", "No root on this phone · opens with One Hand Operation+")
+                            s.mode == Mode.ROOT -> tr("Cách mở: vuốt xuống (root)", "Opens with: swipe down (root)")
+                            s.mode == Mode.NO_ROOT -> tr("Cách mở: One Hand Operation+", "Opens with: One Hand Operation+")
+                            else -> tr("Máy có root", "This phone is rooted")
+                        },
                         Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton(onClick = { onMode(if (s.mode == Mode.ROOT) Mode.NO_ROOT else Mode.ROOT) }) {
-                        Text(if (s.mode == Mode.ROOT) tr("Dùng không root", "Use without root") else tr("Dùng root", "Use root"))
+                    if (s.facts.rooted && s.mode != null) {
+                        TextButton(onClick = { onMode(if (s.mode == Mode.ROOT) Mode.NO_ROOT else Mode.ROOT) }) { Text(tr("Đổi", "Change")) }
+                    }
+                }
+
+                if (s.mode == null) {
+                    Section(tr("Chọn cách mở Foldbar", "Choose how Foldbar opens")) {
+                        ModeChoice(
+                            tr("Vuốt xuống ở Màn hình chờ", "Swipe down on the Home screen"),
+                            tr("Dùng module trong Vector. Nhanh nhất, cần root.", "Uses the module in Vector. Fastest, needs root."),
+                        ) { onMode(Mode.ROOT) }
+                        RowDivider()
+                        ModeChoice(
+                            "One Hand Operation+",
+                            tr("Cử chỉ ở cạnh màn hình, qua Good Lock. Không cần module.", "An edge gesture through Good Lock. No module needed."),
+                        ) { onMode(Mode.NO_ROOT) }
                     }
                 }
 
@@ -290,10 +313,10 @@ fun SetupScreen(
                         )
                     }
                     Hint(tr(
-                        "Khi module chạy, biểu tượng Foldbar được ẩn khỏi màn hình Ứng dụng. Vuốt xuống ở Màn hình chờ để mở; nút ⚙ trong ô tìm đưa bạn về đây.",
-                        "While the module runs, the Foldbar icon is hidden from the Apps screen. Swipe down on the Home screen to open it; the ⚙ button in the search bar brings you back here.",
+                        "Vuốt xuống ở Màn hình chờ để mở ô tìm. Chạm biểu tượng Foldbar để vào Cài đặt.",
+                        "Swipe down on the Home screen to open search. Tap the Foldbar icon for settings.",
                     ))
-                } else {
+                } else if (s.mode == Mode.NO_ROOT) {
                     Section(tr("Mở bằng One Hand Operation+", "Open with One Hand Operation+")) {
                         CheckRow(
                             "Good Lock", tr("Ứng dụng của Samsung trên Galaxy Store", "Samsung's app on Galaxy Store"),
@@ -326,7 +349,7 @@ fun SetupScreen(
                         "Chạm biểu tượng Foldbar mở Cài đặt. Ô tìm mở bằng One Hand Operation+, lối tắt Tìm kiếm (nhấn giữ biểu tượng) hoặc ô Tìm bằng Foldbar trong Cài đặt nhanh.",
                         "Tapping the Foldbar icon opens settings. The search panel opens from One Hand Operation+, the Search shortcut (touch and hold the icon) or the Foldbar search tile in Quick settings.",
                     ))
-                    Hint(tr(
+                    if (!s.facts.rooted) Hint(tr(
                         "Không root thì không đổi được cử chỉ vuốt xuống ở Màn hình chờ, không tắt hay xoá dữ liệu ứng dụng được, và lời nhắc lưu trong Foldbar.",
                         "Without root the Home screen swipe-down can't be changed, apps can't be disabled or cleared, and reminders are kept in Foldbar.",
                     ))
@@ -383,11 +406,25 @@ fun SetupScreen(
                     )
                 }
 
-                Button(onClick = onDone, Modifier.padding(horizontal = 16.dp, vertical = 24.dp).fillMaxWidth()) {
+                Button(onClick = onDone, Modifier.padding(horizontal = 16.dp, vertical = 24.dp).fillMaxWidth(), enabled = s.mode != null) {
                     Text(tr("Xong", "Done"))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ModeChoice(title: String, subtitle: String, onPick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onPick).padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        FilledTonalButton(onClick = onPick) { Text(tr("Chọn", "Choose")) }
     }
 }
 

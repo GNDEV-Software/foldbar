@@ -53,8 +53,6 @@ data class Config(
     val setupDone: Boolean = false,
     /** Root or no-root mode chosen by the owner; null means detected. */
     val modeOverride: Mode? = null,
-    /** With the module running, the app icon is taken out of the app drawer. */
-    val hideIconWithModule: Boolean = true,
     /** Sources left out of the search. Apps are always searched. */
     val hiddenSources: Set<Source> = emptySet(),
 ) {
@@ -69,7 +67,6 @@ data class Config(
         HIDDEN_SOURCES to hiddenSources.joinToString(",") { it.name },
         SETUP_DONE to setupDone.toString(),
         MODE to (modeOverride?.name ?: ""),
-        HIDE_ICON to hideIconWithModule.toString(),
     )
 
     companion object {
@@ -84,7 +81,6 @@ data class Config(
         const val SPACE_SWIPE = "space_swipe_moves"
         const val SETUP_DONE = "setup_done"
         const val MODE = "mode"
-        const val HIDE_ICON = "hide_icon"
         const val HIDDEN_SOURCES = "hidden_sources"
 
         fun fromMap(map: Map<String, String>): Config {
@@ -99,7 +95,6 @@ data class Config(
                 volumeKeysMove = map[VOLUME_KEYS]?.toBooleanStrictOrNull() ?: d.volumeKeysMove,
                 setupDone = map[SETUP_DONE]?.toBooleanStrictOrNull() ?: d.setupDone,
                 modeOverride = Mode.entries.firstOrNull { it.name == map[MODE] },
-                hideIconWithModule = map[HIDE_ICON]?.toBooleanStrictOrNull() ?: d.hideIconWithModule,
                 hiddenSources = map[HIDDEN_SOURCES].orEmpty().split(',')
                     .mapNotNull { name -> Source.entries.firstOrNull { it.name == name } }
                     .filter { it != Source.APP }.toSet(),

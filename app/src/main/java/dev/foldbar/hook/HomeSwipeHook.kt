@@ -3,9 +3,7 @@ package dev.foldbar.hook
 import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.LauncherActivityInfo
 import android.net.Uri
-import android.os.UserHandle
 import android.util.Log
 import android.view.MotionEvent
 import de.robv.android.xposed.IXposedHookLoadPackage
@@ -27,8 +25,6 @@ class HomeSwipeHook : IXposedHookLoadPackage {
     @Volatile private var distanceDp = DEFAULT_DISTANCE_DP
     private val refreshing = AtomicBoolean(false)
     @Volatile private var settingsWarned = false
-    @Volatile private var hideIconSetting: Boolean? = null
-    @Volatile private var iconWarned = false
 
     override fun handleLoadPackage(lpparam: XC_LoadPackage.LoadPackageParam) {
         if (lpparam.packageName != LAUNCHER) return
@@ -49,40 +45,6 @@ class HomeSwipeHook : IXposedHookLoadPackage {
         } catch (t: Throwable) {
             fail("could not hook $PROXY", t)
         }
-        hideIconFromDrawer(lpparam.classLoader)
-    }
-
-    /**
-     * With the module running, Foldbar opens by swiping, so its icon is left out of the app list One
-     * UI Home asks for. If the module stops, the icon comes back on its own. Any failure leaves the list as it is.
-     */
-    private fun hideIconFromDrawer(loader: ClassLoader) {
-        try {
-            XposedHelpers.findAndHookMethod(
-                "android.content.pm.LauncherApps", loader, "getActivityList", String::class.java, UserHandle::class.java,
-                object : XC_MethodHook() {
-                    override fun afterHookedMethod(param: MethodHookParam) {
-                        try {
-                            val list = param.result as? List<*> ?: return
-                            if (list.none { (it as? LauncherActivityInfo)?.componentName?.packageName == FOLDBAR }) return
-                            if (!hideIcon()) return
-                            param.result = list.filter { (it as? LauncherActivityInfo)?.componentName?.packageName != FOLDBAR }
-                        } catch (t: Throwable) {
-                            if (!iconWarned) Log.w(TAG, "could not hide the Foldbar icon", t)
-                            iconWarned = true
-                        }
-                    }
-                },
-            )
-        } catch (t: Throwable) {
-            Log.w(TAG, "could not hook the app list; the Foldbar icon stays", t)
-        }
-    }
-
-    /** Asked afresh each time One UI Home lists Foldbar, so switching modes shows at once. */
-    private fun hideIcon(): Boolean {
-        readSettings()
-        return hideIconSetting ?: false
     }
 
     /** Returns true when this event must not reach System UI. */
@@ -122,7 +84,6 @@ class HomeSwipeHook : IXposedHookLoadPackage {
                 if (c.moveToFirst()) {
                     enabled = c.getInt(0) != 0
                     distanceDp = c.getInt(1)
-                    hideIconSetting = c.getInt(2) != 0
                 }
             }
         } catch (t: Throwable) {

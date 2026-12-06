@@ -47,20 +47,28 @@ import dev.foldbar.config.Config
 import dev.foldbar.config.ConfigStore
 import dev.foldbar.config.FontChoice
 import dev.foldbar.config.Language
+import dev.foldbar.core.setup.Mode
 import dev.foldbar.config.TextSize
 import dev.foldbar.core.search.Source
 import kotlin.math.roundToInt
 
 /** The owner's settings. Every change is saved at once; the panel reads them the next time it opens. */
 class SettingsActivity : ComponentActivity() {
+    private val store by lazy { ConfigStore(this) }
+    private var config by mutableStateOf(Config())
+
+    /** Read again on return, since the setup screen may have changed the mode. */
+    override fun onResume() {
+        super.onResume()
+        config = store.load()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val store = ConfigStore(this)
         setContent {
-            var config by remember { mutableStateOf(store.load()) }
             FoldbarTheme(config) {
-                SettingsScreen(config, onBack = ::finish, onSetup = { startActivity(android.content.Intent(this, dev.foldbar.setup.SetupActivity::class.java)) }, onIconChanged = { dev.foldbar.setup.IconRefresh.poke(this) }) {
+                SettingsScreen(config, onBack = ::finish, onSetup = { startActivity(android.content.Intent(this, dev.foldbar.setup.SetupActivity::class.java)) }) {
                     store.save(it)
                     config = store.load() // also switches the language shown
                 }
@@ -70,7 +78,7 @@ class SettingsActivity : ComponentActivity() {
 }
 
 @Composable
-fun SettingsScreen(config: Config, onBack: () -> Unit, onSetup: () -> Unit = {}, onIconChanged: () -> Unit = {}, onChange: (Config) -> Unit) {
+fun SettingsScreen(config: Config, onBack: () -> Unit, onSetup: () -> Unit = {}, onChange: (Config) -> Unit) {
     var picking by remember { mutableStateOf<String?>(null) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
@@ -84,7 +92,14 @@ fun SettingsScreen(config: Config, onBack: () -> Unit, onSetup: () -> Unit = {},
                     Text(tr("Cài đặt Foldbar", "Foldbar settings"), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
                 }
 
-                Section(tr("Cử chỉ", "Gestures")) {
+                Section(tr("Cách mở", "How it opens")) {
+                    ValueRow(
+                        if (config.modeOverride == Mode.ROOT) tr("Vuốt xuống ở Màn hình chờ", "Swipe down on the Home screen") else "One Hand Operation+",
+                        tr("Thiết lập, quyền và cách mở Foldbar", "Setup, permissions and how Foldbar opens"),
+                    ) { onSetup() }
+                }
+
+                if (config.modeOverride == Mode.ROOT) Section(tr("Cử chỉ", "Gestures")) {
                     SwitchRow(
                         tr("Vuốt xuống để mở Foldbar", "Swipe down to open Foldbar"),
                         tr("Vuốt xuống trên Màn hình chờ. Khi tắt, thao tác này mở bảng thông báo.", "Swipe down on the Home screen. When off, this gesture opens the notification panel."),
@@ -112,16 +127,6 @@ fun SettingsScreen(config: Config, onBack: () -> Unit, onSetup: () -> Unit = {},
                             Text(tr("Dài", "Long"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                }
-
-                Section(tr("Thiết lập", "Setup")) {
-                    ValueRow(tr("Thiết lập và quyền", "Setup and permissions"), tr("Cách mở Foldbar, quyền truy cập", "How Foldbar opens, access permissions")) { onSetup() }
-                    RowDivider()
-                    SwitchRow(
-                        tr("Ẩn biểu tượng khi có module", "Hide the icon with the module"),
-                        tr("Khi module chạy trong One UI Home, Foldbar không hiện ở màn hình Ứng dụng", "While the module runs in One UI Home, Foldbar is left out of the Apps screen"),
-                        config.hideIconWithModule,
-                    ) { onChange(config.copy(hideIconWithModule = it)); onIconChanged() }
                 }
 
                 Section(tr("Chọn kết quả", "Result selection")) {

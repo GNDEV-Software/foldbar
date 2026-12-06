@@ -11,6 +11,3 @@ fun launchTarget(setupDone: Boolean, openerPackage: String?, homePackages: Set<S
     openerPackage == null || openerPackage in homePackages -> LaunchTarget.SETTINGS
     else -> LaunchTarget.SEARCH
 }
-
-/** The module hides the icon only while Foldbar is used the root way. */
-fun hideIcon(hideSetting: Boolean, override: Mode?): Boolean = hideSetting && override != Mode.NO_ROOT
