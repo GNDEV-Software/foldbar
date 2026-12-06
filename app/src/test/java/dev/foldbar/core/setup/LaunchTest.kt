@@ -18,4 +18,8 @@ class LaunchTest {
         assertEquals(LaunchTarget.SEARCH, launchTarget(true, "com.samsung.android.sidegesturepad", home))
 
     @Test fun `an unknown opener gets settings`() = assertEquals(LaunchTarget.SETTINGS, launchTarget(true, null, home))
+
+    // One Hand Operation+ has One UI Home start the app, with the task kept out of Recents.
+    @Test fun `a home-app launch kept out of Recents gets the search panel`() =
+        assertEquals(LaunchTarget.SEARCH, launchTarget(true, "com.sec.android.app.launcher", home, excludedFromRecents = true))
 }

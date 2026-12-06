@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.util.Log
 import dev.foldbar.config.ConfigStore
 import dev.foldbar.core.setup.LaunchTarget
 import dev.foldbar.core.setup.launchTarget
@@ -17,7 +18,9 @@ class LaunchActivity : Activity() {
         val homes = packageManager.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.ResolveInfoFlags.of(0),
         ).map { it.activityInfo.packageName }.toSet()
-        val target = when (launchTarget(ConfigStore(this).load().setupDone, referrer?.host, homes)) {
+        val hidden = intent.flags and Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS != 0
+        Log.i("Foldbar", "launch from=${referrer?.host} flags=0x${Integer.toHexString(intent.flags)} bounds=${intent.sourceBounds}")
+        val target = when (launchTarget(ConfigStore(this).load().setupDone, referrer?.host, homes, hidden)) {
             LaunchTarget.SETUP -> SetupActivity::class.java
             LaunchTarget.SETTINGS -> SettingsActivity::class.java
             LaunchTarget.SEARCH -> SearchActivity::class.java
