@@ -83,9 +83,9 @@ class SearchActivity : ComponentActivity() {
                 content.addView(view, 0, FrameLayout.LayoutParams(0, 0))
                 val corner = PANEL_CORNER_DP * resources.displayMetrics.density
                 // extras only for tuning the look from adb; normal launches use the defaults
-                val preset = intent.getStringExtra("blur_preset") ?: glassPreset()
+                val preset = intent.getStringExtra("blur_preset")?.takeIf { it != "NONE" }
                 val tint = intent.getFloatExtra("glass_tint", GLASS_TINT)
-                blurOn = SamsungBlur.apply(view, SAMSUNG_BLUR_RADIUS, glassTint(tint), corner, preset)
+                blurOn = SamsungBlur.apply(view, intent.getIntExtra("blur_radius", SAMSUNG_BLUR_RADIUS), glassTint(tint), corner, preset)
                 if (blurOn) blurView = view else content.removeView(view)
             }
         }
@@ -185,9 +185,6 @@ class SearchActivity : ComponentActivity() {
         val scheme = if (isDark()) androidx.compose.material3.dynamicDarkColorScheme(this) else androidx.compose.material3.dynamicLightColorScheme(this)
         return scheme.surfaceContainer.copy(alpha = alpha).toArgb()
     }
-
-    /** One UI's own frosted glass for the theme: lifts a light panel, deepens a dark one. */
-    private fun glassPreset() = if (isDark()) "BLUR_UI_HIGH_ULTRA_THICK_DARK" else "BLUR_UI_HIGH_ULTRA_THICK_LIGHT"
 
     private fun isDark() = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
         android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -315,12 +312,15 @@ class SearchActivity : ComponentActivity() {
         /** The panel's corner radius, which the blur under it follows. */
         const val PANEL_CORNER_DP = 32f
         /**
-         * Strength of the theme tint inside One UI's ultra-thick glass. Measured on the phone: beyond
-         * about 0.6 the backdrop barely lightens further, so readability comes from the text colours
-         * (see glassText) rather than from tinting the glass towards opaque.
+         * Strength of the theme tint inside the glass. Measured on the phone over the app drawer at
+         * 100 %: with glassText this keeps every line of text at 4.8:1 or better while icons behind
+         * stay visible as soft shapes.
          */
-        const val GLASS_TINT = 0.6f
-        /** One UI's blur radius runs on its own scale. */
-        const val SAMSUNG_BLUR_RADIUS = 160
+        const val GLASS_TINT = 0.45f
+        /**
+         * Light enough that shapes behind the panel still read through it, as on ColorOS. One UI's
+         * frosted-glass presets were tried and dropped: they force a heavy blur whatever the radius.
+         */
+        const val SAMSUNG_BLUR_RADIUS = 50
     }
 }

@@ -180,7 +180,7 @@ private fun typographyFor(font: FontChoice, size: TextSize): Typography {
 fun glassText(scheme: androidx.compose.material3.ColorScheme, fill: Float): androidx.compose.material3.ColorScheme {
     if (fill >= 1f) return scheme
     val ink = if (scheme.surface.luminance() > 0.5f) Color.Black else Color.White
-    val k = 0.75f * (1f - fill)
+    val k = 1f - fill
     val main = androidx.compose.ui.graphics.lerp(scheme.onSurface, ink, k)
     return scheme.copy(
         onSurface = main,
