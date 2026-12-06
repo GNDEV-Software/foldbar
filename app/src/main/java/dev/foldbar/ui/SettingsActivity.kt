@@ -51,6 +51,7 @@ import dev.foldbar.core.setup.Mode
 import dev.foldbar.config.TextSize
 import dev.foldbar.core.search.Source
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
@@ -121,11 +122,10 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                 ),
             ),
         )
-        Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-                // a phone without root never stores a mode: once set up it simply uses One Hand Operation+
-                Hero(config.modeOverride ?: Mode.NO_ROOT.takeIf { config.setupDone }, version, onSearch)
-
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            // a phone without root never stores a mode: once set up it simply uses One Hand Operation+
+            val mode = config.modeOverride ?: Mode.NO_ROOT.takeIf { config.setupDone }
+            val sections: @Composable () -> Unit = {
                 Section(tr("Cách mở", "How it opens")) {
                     ValueRow(
                         if (config.modeOverride == Mode.ROOT) tr("Vuốt xuống ở Màn hình chờ", "Swipe down on the Home screen") else "One Hand Operation+",
@@ -258,6 +258,26 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                     }
                 }
             }
+            // Unfolded, the inner screen is about 930 dp wide: the app splits in two, as large-screen apps
+            // do, with the hero standing still on the left and the settings scrolling on the right.
+            if (maxWidth >= TWO_PANE_WIDTH) {
+                Row(Modifier.fillMaxSize()) {
+                    Box(Modifier.weight(0.42f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        Hero(mode, version, onSearch)
+                    }
+                    Column(
+                        Modifier.weight(0.58f).fillMaxHeight().verticalScroll(rememberScrollState())
+                            .padding(end = 24.dp, top = 8.dp, bottom = 32.dp),
+                    ) { sections() }
+                }
+            } else {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Column(Modifier.widthIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
+                        Hero(mode, version, onSearch)
+                        sections()
+                    }
+                }
+            }
         }
     }
     when (picking) {
@@ -382,6 +402,9 @@ internal fun Section(title: String, rows: @Composable () -> Unit) {
             .background(MaterialTheme.colorScheme.surfaceBright),
     ) { rows() }
 }
+
+/** Window width from which settings show as two panes (the unfolded inner screen). */
+private val TWO_PANE_WIDTH = 840.dp
 
 private val SECTION_CORNER = 24.dp
 private val ROW_GAP = 3.dp
