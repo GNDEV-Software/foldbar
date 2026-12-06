@@ -17,7 +17,7 @@
 
     <application
         android:label="Foldbar"
-        android:icon="@android:drawable/ic_menu_search"
+        android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:theme="@style/Theme.Foldbar">
 
@@ -51,6 +51,11 @@
                 <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".setup.SetupActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Foldbar.Settings" />
 
         <!-- read by the hook inside One UI Home: swipe on/off and swipe distance only -->
         <provider

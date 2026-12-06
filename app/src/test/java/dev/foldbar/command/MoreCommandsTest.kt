@@ -71,4 +71,33 @@ class MoreCommandsTest {
         assertTrue(flash.run("", now))
         assertEquals(1, ran)
     }
+
+    @Test fun `timer goes to the clock app when there is one`() {
+        val started = mutableListOf<Pair<Int, String>>()
+        val timer = TimerCommand(addReminder = { _, _ -> error("must not add a reminder") }, clockTimer = { sec, label -> started += sec to label; true })
+        assertTrue(timer.run("1h30 trà", now))
+        assertEquals(listOf(5400 to "trà"), started)
+    }
+
+    @Test fun `timer falls back to a reminder when the clock app refuses`() {
+        val added = mutableListOf<LocalDateTime>()
+        val timer = TimerCommand(addReminder = { _, at -> added += at }, clockTimer = { _, _ -> false })
+        assertTrue(timer.run("5m", now))
+        assertEquals(listOf(now.plusMinutes(5)), added)
+    }
+
+    @Test fun `alarm without a clock app offers to install one`() {
+        var installed = 0
+        val alarm = AlarmCommand(setAlarm = { _, _, _ -> error("no clock") }, clockMissing = { true }, installClock = { installed++; true })
+        val p = alarm.preview("6h30", now)
+        assertTrue(p.canRun)
+        assertTrue(p.subtitle!!.contains("Galaxy Store"))
+        assertTrue(alarm.run("6h30", now))
+        assertEquals(1, installed)
+    }
+
+    @Test fun `remind says where the reminder goes`() {
+        val remind = RemindCommand(addReminder = { _, _ -> }, destination = { "Samsung Reminder" })
+        assertTrue(remind.preview("họp mai 9h", now).subtitle!!.endsWith("Samsung Reminder"))
+    }
 }

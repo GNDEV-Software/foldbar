@@ -7,7 +7,11 @@ import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-class RemindCommand(private val addReminder: (text: String, at: LocalDateTime) -> Unit) : Command {
+class RemindCommand(
+    /** Name of the app the reminder is saved to, shown after the date; null for Foldbar itself. */
+    private val destination: () -> String? = { null },
+    private val addReminder: (text: String, at: LocalDateTime) -> Unit,
+) : Command {
     override val name = "remind"
     override val hint get() = tr("/remind nội dung ngày giờ", "/remind text date time")
 
@@ -15,7 +19,8 @@ class RemindCommand(private val addReminder: (text: String, at: LocalDateTime) -
         when (val parsed = DateTimeParser.parse(args, now)) {
             is ParsedReminder.Ready -> CommandPreview(
                 title = title(parsed.text),
-                subtitle = describe(parsed.at, now) + if (parsed.rolledOver) tr(" (thời điểm gần nhất)", " (next occurrence)") else "",
+                subtitle = describe(parsed.at, now) + (if (parsed.rolledOver) tr(" (thời điểm gần nhất)", " (next occurrence)") else "") +
+                    (destination()?.let { " · $it" } ?: ""),
                 canRun = true,
             )
             is ParsedReminder.NeedsWhen -> CommandPreview(title(parsed.text), NEEDS_WHEN, canRun = false)

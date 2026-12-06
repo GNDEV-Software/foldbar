@@ -32,6 +32,14 @@ class ConfigTest {
         assertEquals(setOf(Source.FILE), c.hiddenSources)
     }
 
+    @Test fun `setup state round trips and starts unfinished`() {
+        assertEquals(false, Config().setupDone)
+        assertEquals(null, Config().modeOverride)
+        assertEquals(true, Config().hideIconWithModule)
+        val c = Config(setupDone = true, modeOverride = dev.foldbar.core.setup.Mode.NO_ROOT, hideIconWithModule = false)
+        assertEquals(c, Config.fromMap(c.toMap()))
+    }
+
     @Test fun `apps can never be hidden`() {
         assertEquals(emptySet(), Config.fromMap(mapOf("hidden_sources" to "APP")).hiddenSources)
     }

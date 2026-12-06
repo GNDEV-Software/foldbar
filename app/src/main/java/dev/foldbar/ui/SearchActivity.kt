@@ -17,6 +17,11 @@ import dev.foldbar.command.CalcCommand
 import dev.foldbar.command.Commands
 import dev.foldbar.command.TimerCommand
 import dev.foldbar.core.text.tr
+import dev.foldbar.setup.SetupActivity
+import dev.foldbar.remind.ClockApp
+import dev.foldbar.remind.SamsungReminder
+import dev.foldbar.remind.storeIntent
+import kotlinx.coroutines.launch
 import android.view.KeyEvent
 import dev.foldbar.config.Config
 import dev.foldbar.config.ConfigStore
@@ -58,13 +63,27 @@ class SearchActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val graph = Graph.get(this)
         config = ConfigStore(this).load()
+        if (!config.setupDone) {
+            startActivity(Intent(this, SetupActivity::class.java))
+            finish()
+            return
+        }
+        graph.scope.launch { graph.rootAvailable() } // learn early whether root can reach Samsung Reminder
         vm = SearchViewModel(
             graph.sources.filter { it.source !in config.hiddenSources }, graph.usage, { Opener.open(this, it) },
             commands = CommandRegistry(
                 listOf(
-                    RemindCommand(::addReminder),
-                    TimerCommand(::addReminder),
-                    AlarmCommand(::setAlarm),
+                    RemindCommand({ if (useSamsungReminder()) "Samsung Reminder" else null }, ::remind),
+                    TimerCommand(
+                        clockTimer = { sec, label -> ClockApp.canSetTimer(this) && start(ClockApp.timerIntent(sec, label)) },
+                        hasClock = { ClockApp.canSetTimer(this) },
+                        addReminder = ::addReminder,
+                    ),
+                    AlarmCommand(
+                        { h, m, msg -> start(ClockApp.alarmIntent(h, m, msg)) },
+                        clockMissing = { !ClockApp.canSetAlarm(this) },
+                        installClock = { start(storeIntent(ClockApp.SAMSUNG_CLOCK)) },
+                    ),
                     CalcCommand(::copy),
                     Commands.web(::openLink),
                     Commands.map(::openLink),
@@ -131,13 +150,13 @@ class SearchActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        vm.cancel()
+        if (::vm.isInitialized) vm.cancel()
         super.onDestroy()
     }
 
     override fun onResume() {
         super.onResume()
-        vm.refresh() // a permission may have been granted or revoked while we were away
+        if (::vm.isInitialized) vm.refresh() // a permission may have been granted or revoked while we were away
     }
 
     private fun grant(source: Source) {
@@ -165,13 +184,20 @@ class SearchActivity : ComponentActivity() {
     /** Hands a link to whichever app opens it. False (and a message) when none does. */
     private fun openLink(link: String): Boolean = start(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
 
-    private fun setAlarm(hour: Int, minute: Int, message: String): Boolean = start(
-        Intent(AlarmClock.ACTION_SET_ALARM)
-            .putExtra(AlarmClock.EXTRA_HOUR, hour)
-            .putExtra(AlarmClock.EXTRA_MINUTES, minute)
-            .putExtra(AlarmClock.EXTRA_MESSAGE, message)
-            .putExtra(AlarmClock.EXTRA_SKIP_UI, true),
-    )
+    /** Samsung Reminder takes the reminder when root can reach it; otherwise Foldbar keeps it. */
+    private fun useSamsungReminder() = Graph.get(this).rootKnown && SamsungReminder.installed(this)
+
+    private fun remind(text: String, at: LocalDateTime) {
+        if (!useSamsungReminder()) return addReminder(text, at)
+        val app = applicationContext
+        // the panel closes at once; if Samsung Reminder refuses, Foldbar keeps the reminder instead
+        Graph.get(this).scope.launch {
+            if (!SamsungReminder.create(app, text, at)) {
+                val r = Reminders.store(app).add(text, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+                Reminders.scheduler(app).schedule(r)
+            }
+        }
+    }
 
     private fun start(intent: Intent): Boolean = try {
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

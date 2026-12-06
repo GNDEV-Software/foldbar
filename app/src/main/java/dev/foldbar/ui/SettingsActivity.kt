@@ -60,7 +60,7 @@ class SettingsActivity : ComponentActivity() {
         setContent {
             var config by remember { mutableStateOf(store.load()) }
             FoldbarTheme(config) {
-                SettingsScreen(config, onBack = ::finish) {
+                SettingsScreen(config, onBack = ::finish, onSetup = { startActivity(android.content.Intent(this, dev.foldbar.setup.SetupActivity::class.java)) }) {
                     store.save(it)
                     config = store.load() // also switches the language shown
                 }
@@ -70,7 +70,7 @@ class SettingsActivity : ComponentActivity() {
 }
 
 @Composable
-fun SettingsScreen(config: Config, onBack: () -> Unit, onChange: (Config) -> Unit) {
+fun SettingsScreen(config: Config, onBack: () -> Unit, onSetup: () -> Unit = {}, onChange: (Config) -> Unit) {
     var picking by remember { mutableStateOf<String?>(null) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
@@ -112,6 +112,16 @@ fun SettingsScreen(config: Config, onBack: () -> Unit, onChange: (Config) -> Uni
                             Text(tr("Dài", "Long"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
+                }
+
+                Section(tr("Thiết lập", "Setup")) {
+                    ValueRow(tr("Thiết lập và quyền", "Setup and permissions"), tr("Cách mở Foldbar, quyền truy cập", "How Foldbar opens, access permissions")) { onSetup() }
+                    RowDivider()
+                    SwitchRow(
+                        tr("Ẩn biểu tượng khi có module", "Hide the icon with the module"),
+                        tr("Khi module chạy trong One UI Home, Foldbar không hiện ở màn hình Ứng dụng", "While the module runs in One UI Home, Foldbar is left out of the Apps screen"),
+                        config.hideIconWithModule,
+                    ) { onChange(config.copy(hideIconWithModule = it)) }
                 }
 
                 Section(tr("Chọn kết quả", "Result selection")) {
@@ -163,7 +173,7 @@ fun SettingsScreen(config: Config, onBack: () -> Unit, onChange: (Config) -> Uni
 
 /** A titled group of rows on one rounded card, as in the system settings. */
 @Composable
-private fun Section(title: String, rows: @Composable () -> Unit) {
+internal fun Section(title: String, rows: @Composable () -> Unit) {
     Text(
         title,
         Modifier.padding(start = 36.dp, top = 24.dp, bottom = 8.dp),
@@ -180,12 +190,12 @@ private fun Section(title: String, rows: @Composable () -> Unit) {
 }
 
 @Composable
-private fun RowDivider() {
+internal fun RowDivider() {
     HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 }
 
 @Composable
-private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled) { onChange(!checked) }.padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -200,7 +210,7 @@ private fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enable
 
 /** A row that shows the current value and opens a list to pick another. */
 @Composable
-private fun ValueRow(title: String, value: String, onClick: () -> Unit) {
+internal fun ValueRow(title: String, value: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)

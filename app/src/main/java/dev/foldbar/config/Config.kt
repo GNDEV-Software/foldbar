@@ -1,6 +1,7 @@
 package dev.foldbar.config
 
 import dev.foldbar.core.search.Source
+import dev.foldbar.core.setup.Mode
 import dev.foldbar.core.text.tr
 
 enum class FontChoice(private val vi: String, private val en: String) {
@@ -48,6 +49,12 @@ data class Config(
     val spaceSwipeMoves: Boolean = true,
     /** Volume up/down move the selection while the panel is open. */
     val volumeKeysMove: Boolean = true,
+    /** The first-run setup screen was finished; until then the app icon opens it. */
+    val setupDone: Boolean = false,
+    /** Root or no-root mode chosen by the owner; null means detected. */
+    val modeOverride: Mode? = null,
+    /** With the module running, the app icon is taken out of the app drawer. */
+    val hideIconWithModule: Boolean = true,
     /** Sources left out of the search. Apps are always searched. */
     val hiddenSources: Set<Source> = emptySet(),
 ) {
@@ -60,6 +67,9 @@ data class Config(
         VOLUME_KEYS to volumeKeysMove.toString(),
         SPACE_SWIPE to spaceSwipeMoves.toString(),
         HIDDEN_SOURCES to hiddenSources.joinToString(",") { it.name },
+        SETUP_DONE to setupDone.toString(),
+        MODE to (modeOverride?.name ?: ""),
+        HIDE_ICON to hideIconWithModule.toString(),
     )
 
     companion object {
@@ -72,6 +82,9 @@ data class Config(
         const val TEXT_SIZE = "text_size"
         const val VOLUME_KEYS = "volume_keys_move"
         const val SPACE_SWIPE = "space_swipe_moves"
+        const val SETUP_DONE = "setup_done"
+        const val MODE = "mode"
+        const val HIDE_ICON = "hide_icon"
         const val HIDDEN_SOURCES = "hidden_sources"
 
         fun fromMap(map: Map<String, String>): Config {
@@ -84,6 +97,9 @@ data class Config(
                 textSize = TextSize.entries.firstOrNull { it.name == map[TEXT_SIZE] } ?: d.textSize,
                 spaceSwipeMoves = map[SPACE_SWIPE]?.toBooleanStrictOrNull() ?: d.spaceSwipeMoves,
                 volumeKeysMove = map[VOLUME_KEYS]?.toBooleanStrictOrNull() ?: d.volumeKeysMove,
+                setupDone = map[SETUP_DONE]?.toBooleanStrictOrNull() ?: d.setupDone,
+                modeOverride = Mode.entries.firstOrNull { it.name == map[MODE] },
+                hideIconWithModule = map[HIDE_ICON]?.toBooleanStrictOrNull() ?: d.hideIconWithModule,
                 hiddenSources = map[HIDDEN_SOURCES].orEmpty().split(',')
                     .mapNotNull { name -> Source.entries.firstOrNull { it.name == name } }
                     .filter { it != Source.APP }.toSet(),

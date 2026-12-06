@@ -14,9 +14,12 @@ class ConfigProvider : ContentProvider() {
     override fun onCreate() = true
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor {
-        val config = ConfigStore(context!!).load()
-        return MatrixCursor(arrayOf(Config.SWIPE_ENABLED, Config.SWIPE_DISTANCE_DP)).apply {
-            addRow(arrayOf<Any>(if (config.swipeEnabled) 1 else 0, config.swipeDistanceDp))
+        val context = context!!
+        // only One UI Home asks, from the hook; its asking is how the setup screen knows the module runs
+        if (callingPackage == HookStatus.LAUNCHER) HookStatus.markSeen(context)
+        val config = ConfigStore(context).load()
+        return MatrixCursor(arrayOf(Config.SWIPE_ENABLED, Config.SWIPE_DISTANCE_DP, Config.HIDE_ICON)).apply {
+            addRow(arrayOf<Any>(if (config.swipeEnabled) 1 else 0, config.swipeDistanceDp, if (config.hideIconWithModule) 1 else 0))
         }
     }
 

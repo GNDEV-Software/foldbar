@@ -43,6 +43,12 @@ object Graph {
 
         @Volatile private var root = false
 
+        /** Work that must outlive the panel, such as saving a reminder after it closed. */
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
+        /** The last answer of [rootAvailable], without asking again. */
+        val rootKnown: Boolean get() = root
+
         /** Asked each time until it succeeds, so granting root later needs no restart. */
         suspend fun rootAvailable(): Boolean = root || RootShell.available().also { root = it }
     }

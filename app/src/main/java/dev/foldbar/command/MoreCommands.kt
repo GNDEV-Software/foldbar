@@ -29,7 +29,12 @@ class CalcCommand(private val copy: (String) -> Unit) : Command {
 }
 
 /** "/timer 7m luộc trứng": a reminder that long from now. */
-class TimerCommand(private val addReminder: (text: String, at: LocalDateTime) -> Unit) : Command {
+class TimerCommand(
+    /** Starts the clock app's timer; false when there is no clock app or it refused. */
+    private val clockTimer: (seconds: Int, label: String) -> Boolean = { _, _ -> false },
+    private val hasClock: () -> Boolean = { false },
+    private val addReminder: (text: String, at: LocalDateTime) -> Unit,
+) : Command {
     override val name = "timer"
     override val hint get() = tr("/timer thời lượng, ví dụ 5m hoặc 1h30", "/timer a length of time, e.g. 5m or 1h30")
 
@@ -39,11 +44,13 @@ class TimerCommand(private val addReminder: (text: String, at: LocalDateTime) ->
             ?: return CommandPreview(args, tr("Thêm thời lượng, ví dụ: 5m", "Add a length of time, e.g. 5m"), canRun = false, label = label)
         val at = now.plus(length)
         val clock = at.format(if (at.second == 0) HM else HMS)
-        return CommandPreview(RemindCommand.title(text.ifBlank { timesUp() }), tr("Kêu lúc ", "Rings at ") + clock, canRun = true, label = label)
+        val where = if (hasClock()) tr(" · Đồng hồ", " · Clock") else ""
+        return CommandPreview(RemindCommand.title(text.ifBlank { timesUp() }), tr("Kêu lúc ", "Rings at ") + clock + where, canRun = true, label = label)
     }
 
     override fun run(args: String, now: LocalDateTime): Boolean {
         val (length, text) = DurationParser.parse(args) ?: return false
+        if (clockTimer(length.seconds.toInt(), text)) return true
         addReminder(text.ifBlank { timesUp() }, now.plus(length))
         return true
     }
@@ -57,7 +64,12 @@ class TimerCommand(private val addReminder: (text: String, at: LocalDateTime) ->
 }
 
 /** "/alarm 6h30 dậy": sets an alarm in the phone's clock app. */
-class AlarmCommand(private val setAlarm: (hour: Int, minute: Int, message: String) -> Boolean) : Command {
+class AlarmCommand(
+    private val setAlarm: (hour: Int, minute: Int, message: String) -> Boolean,
+    private val clockMissing: () -> Boolean = { false },
+    /** Opens the clock app's store page. */
+    private val installClock: () -> Boolean = { false },
+) : Command {
     override val name = "alarm"
     override val hint get() = tr("/alarm giờ, ví dụ 6h30", "/alarm a time, e.g. 6:30")
 
@@ -65,14 +77,16 @@ class AlarmCommand(private val setAlarm: (hour: Int, minute: Int, message: Strin
         val label = tr("Báo thức", "Alarm")
         val parsed = DateTimeParser.parse(args, now) as? ParsedReminder.Ready
             ?: return CommandPreview(args, tr("Thêm giờ, ví dụ: 6h30", "Add a time, e.g. 6:30"), canRun = false, label = label)
-        return CommandPreview(
-            tr("Báo thức lúc ", "Alarm at ") + "%02d:%02d".format(parsed.at.hour, parsed.at.minute),
-            parsed.text.ifBlank { null }, canRun = true, label = label,
-        )
+        val title = tr("Báo thức lúc ", "Alarm at ") + "%02d:%02d".format(parsed.at.hour, parsed.at.minute)
+        if (clockMissing()) {
+            return CommandPreview(title, tr("Cần app Đồng hồ. Enter để cài từ Galaxy Store", "Needs the Clock app. Enter to get it from Galaxy Store"), canRun = true, label = label)
+        }
+        return CommandPreview(title, parsed.text.ifBlank { null }, canRun = true, label = label)
     }
 
     override fun run(args: String, now: LocalDateTime): Boolean {
         val parsed = DateTimeParser.parse(args, now) as? ParsedReminder.Ready ?: return false
+        if (clockMissing()) return installClock()
         return setAlarm(parsed.at.hour, parsed.at.minute, parsed.text)
     }
 }
