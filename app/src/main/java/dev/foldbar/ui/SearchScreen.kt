@@ -87,6 +87,7 @@ import dev.foldbar.config.TextSize
 import dev.foldbar.command.Command
 import dev.foldbar.command.RemindCommand
 import dev.foldbar.core.search.SearchResult
+import dev.foldbar.core.search.closesOnKeyboardHide
 import dev.foldbar.remind.Reminder
 import java.time.Instant
 import java.time.LocalDateTime
@@ -203,8 +204,11 @@ fun SearchScreen(
     var imeSeen by remember { mutableStateOf(false) }
     if (imeVisible) imeSeen = true
     val windowFocused = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(imeVisible, closeWhenKeyboardHides, windowFocused) {
-        if (imeSeen && !imeVisible && closeWhenKeyboardHides && windowFocused) {
+    // ...but only before anything was typed: with results showing, the owner hides the keyboard to see them
+    // all, and Back (which now reaches the app) closes the panel.
+    val closeOnHide = closesOnKeyboardHide(state.query)
+    LaunchedEffect(imeVisible, closeWhenKeyboardHides, windowFocused, closeOnHide) {
+        if (imeSeen && !imeVisible && closeWhenKeyboardHides && windowFocused && closeOnHide) {
             delay(250)
             onDismiss()
         }
