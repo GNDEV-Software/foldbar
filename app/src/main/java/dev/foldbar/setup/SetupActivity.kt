@@ -98,7 +98,11 @@ class SetupActivity : ComponentActivity() {
             FoldbarTheme(store.load()) {
                 SetupScreen(
                     state,
-                    onMode = { mode -> store.save(store.load().copy(modeOverride = mode)); scope.launch { refresh() } },
+                    onMode = { mode ->
+                        store.save(store.load().copy(modeOverride = mode))
+                        IconRefresh.poke(this) // the icon shows without root and hides with the module
+                        scope.launch { refresh() }
+                    },
                     onRoot = { scope.launch { requestRoot() } },
                     onRestartHome = { scope.launch { restartHome() } },
                     onGrantAll = { scope.launch { grantAllWithRoot() } },
@@ -318,6 +322,10 @@ fun SetupScreen(
                             }
                         }
                     }
+                    Hint(tr(
+                        "Chạm biểu tượng Foldbar mở Cài đặt. Ô tìm mở bằng One Hand Operation+, lối tắt Tìm kiếm (nhấn giữ biểu tượng) hoặc ô Tìm bằng Foldbar trong Cài đặt nhanh.",
+                        "Tapping the Foldbar icon opens settings. The search panel opens from One Hand Operation+, the Search shortcut (touch and hold the icon) or the Foldbar search tile in Quick settings.",
+                    ))
                     Hint(tr(
                         "Không root thì không đổi được cử chỉ vuốt xuống ở Màn hình chờ, không tắt hay xoá dữ liệu ứng dụng được, và lời nhắc lưu trong Foldbar.",
                         "Without root the Home screen swipe-down can't be changed, apps can't be disabled or cleared, and reminders are kept in Foldbar.",

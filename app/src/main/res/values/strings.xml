@@ -2,4 +2,6 @@
 <resources>
     <string name="settings_title">Foldbar settings</string>
     <string name="xposed_description">Swipe down on the One UI Home screen to open Foldbar search</string>
+    <string name="shortcut_search">Search</string>
+    <string name="tile_label">Foldbar search</string>
 </resources>

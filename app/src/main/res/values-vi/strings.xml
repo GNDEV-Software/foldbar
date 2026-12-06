@@ -2,4 +2,6 @@
 <resources>
     <string name="settings_title">Cài đặt Foldbar</string>
     <string name="xposed_description">Vuốt xuống ở Màn hình chờ One UI để mở ô tìm Foldbar</string>
+    <string name="shortcut_search">Tìm kiếm</string>
+    <string name="tile_label">Tìm bằng Foldbar</string>
 </resources>

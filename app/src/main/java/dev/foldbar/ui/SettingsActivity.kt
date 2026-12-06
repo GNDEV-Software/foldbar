@@ -60,7 +60,7 @@ class SettingsActivity : ComponentActivity() {
         setContent {
             var config by remember { mutableStateOf(store.load()) }
             FoldbarTheme(config) {
-                SettingsScreen(config, onBack = ::finish, onSetup = { startActivity(android.content.Intent(this, dev.foldbar.setup.SetupActivity::class.java)) }) {
+                SettingsScreen(config, onBack = ::finish, onSetup = { startActivity(android.content.Intent(this, dev.foldbar.setup.SetupActivity::class.java)) }, onIconChanged = { dev.foldbar.setup.IconRefresh.poke(this) }) {
                     store.save(it)
                     config = store.load() // also switches the language shown
                 }
@@ -70,7 +70,7 @@ class SettingsActivity : ComponentActivity() {
 }
 
 @Composable
-fun SettingsScreen(config: Config, onBack: () -> Unit, onSetup: () -> Unit = {}, onChange: (Config) -> Unit) {
+fun SettingsScreen(config: Config, onBack: () -> Unit, onSetup: () -> Unit = {}, onIconChanged: () -> Unit = {}, onChange: (Config) -> Unit) {
     var picking by remember { mutableStateOf<String?>(null) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
@@ -121,7 +121,7 @@ fun SettingsScreen(config: Config, onBack: () -> Unit, onSetup: () -> Unit = {},
                         tr("Ẩn biểu tượng khi có module", "Hide the icon with the module"),
                         tr("Khi module chạy trong One UI Home, Foldbar không hiện ở màn hình Ứng dụng", "While the module runs in One UI Home, Foldbar is left out of the Apps screen"),
                         config.hideIconWithModule,
-                    ) { onChange(config.copy(hideIconWithModule = it)) }
+                    ) { onChange(config.copy(hideIconWithModule = it)); onIconChanged() }
                 }
 
                 Section(tr("Chọn kết quả", "Result selection")) {

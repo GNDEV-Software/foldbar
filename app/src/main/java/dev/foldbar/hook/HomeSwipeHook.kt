@@ -79,9 +79,8 @@ class HomeSwipeHook : IXposedHookLoadPackage {
         }
     }
 
-    /** Known after the first answer from Foldbar; asked synchronously once, then kept fresh by each swipe. */
+    /** Asked afresh each time One UI Home lists Foldbar, so switching modes shows at once. */
     private fun hideIcon(): Boolean {
-        hideIconSetting?.let { return it }
         readSettings()
         return hideIconSetting ?: false
     }

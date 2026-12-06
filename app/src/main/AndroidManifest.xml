@@ -29,11 +29,21 @@
             android:launchMode="singleTask"
             android:taskAffinity=""
             android:windowSoftInputMode="stateAlwaysVisible|adjustResize"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density">
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density" />
+
+        <!-- the app icon: settings from the home screen, search from other apps -->
+        <activity
+            android:name=".setup.LaunchActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Foldbar">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
         </activity>
 
         <activity
@@ -56,6 +66,24 @@
             android:name=".setup.SetupActivity"
             android:exported="false"
             android:theme="@style/Theme.Foldbar.Settings" />
+
+        <!-- never shown; switched on and off to make home apps reload the Foldbar icon -->
+        <activity-alias
+            android:name="dev.foldbar.IconRefresh"
+            android:targetActivity=".ui.SettingsActivity"
+            android:enabled="false"
+            android:exported="false" />
+
+        <service
+            android:name=".setup.SearchTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- read by the hook inside One UI Home: swipe on/off and swipe distance only -->
         <provider
