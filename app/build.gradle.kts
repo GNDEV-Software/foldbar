@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "dev.foldbar"
-    compileSdk = 36
+    compileSdk = 37 // Material 3 1.5 (the Expressive components) needs it; targetSdk stays put
 
     defaultConfig {
         applicationId = "dev.foldbar"
@@ -24,6 +24,13 @@ android {
     }
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+}
+
+kotlin {
+    compilerOptions {
+        // the Material 3 Expressive components are still marked experimental
+        optIn.addAll("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi", "androidx.compose.material3.ExperimentalMaterial3Api")
     }
 }
 

@@ -3,6 +3,7 @@ package dev.foldbar.ui
 import dev.foldbar.core.text.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -123,7 +124,13 @@ fun FoldbarTheme(config: Config = Config(), content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val colors = remember(dark) { if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context) }
     val typography = remember(config.font, config.textSize) { typographyFor(config.font, config.textSize) }
-    MaterialTheme(colorScheme = colors, typography = typography, content = content)
+    // Material 3 Expressive: the wallpaper's colours, springy motion, and the expressive component shapes
+    androidx.compose.material3.MaterialExpressiveTheme(
+        colorScheme = colors,
+        motionScheme = androidx.compose.material3.MotionScheme.expressive(),
+        typography = typography,
+        content = content,
+    )
 }
 
 private fun familyFor(font: FontChoice): FontFamily = when (font) {
@@ -178,6 +185,8 @@ fun SearchScreen(
     cursorMoves: Boolean = true,
     /** False while a sheet, dialog or permission prompt of ours has taken the keyboard away. */
     closeWhenKeyboardHides: Boolean = true,
+    /** The window blurs what is behind it: a lighter scrim and a see-through panel. */
+    blur: Boolean = false,
     extraRows: @Composable () -> Unit = {},
 ) {
     val focus = remember { FocusRequester() }
@@ -211,7 +220,7 @@ fun SearchScreen(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f * enter.coerceIn(0f, 1f)))
+            .background(Color.Black.copy(alpha = (if (blur) 0.18f else 0.45f) * enter.coerceIn(0f, 1f)))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
             .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.ime))
             .padding(horizontal = 12.dp, vertical = 20.dp),
@@ -233,12 +242,28 @@ fun SearchScreen(
                 .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
                 // swallow taps so only the scrim dismisses
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (blur) 0.78f else 1f),
+            tonalElevation = if (blur) 0.dp else 6.dp,
+            shadowElevation = if (blur) 0.dp else 8.dp,
         ) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.padding(top = 8.dp)) {
+                // The search field: a pill inside the panel, outlined in the accent colour while typing.
+                val typingNow = state.query.isNotEmpty()
+                val outline by animateColorAsState(
+                    if (typingNow) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    MaterialTheme.motionScheme.defaultEffectsSpec(),
+                    label = "outline",
+                )
+                Row(
+                    Modifier
+                        .padding(horizontal = 8.dp)
+                        .fillMaxWidth()
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (blur) 0.85f else 1f))
+                        .border(2.dp, outline, CircleShape),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                 // The magnifier takes the brand colour once there is something to search for.
                 val typing = state.query.isNotEmpty()
                 val glass by animateColorAsState(
@@ -252,7 +277,7 @@ fun SearchScreen(
                     tint = glass,
                     modifier = Modifier.padding(start = 18.dp).size(22.dp).scale(glassScale),
                 )
-                Box(Modifier.weight(1f).padding(start = 12.dp, top = 18.dp, bottom = 18.dp)) {
+                Box(Modifier.weight(1f).padding(start = 12.dp, top = 15.dp, bottom = 15.dp)) {
                     androidx.compose.animation.AnimatedVisibility(
                         visible = state.query.isEmpty(),
                         enter = fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 12 },
@@ -324,23 +349,7 @@ fun SearchScreen(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 }
-                // Under the field, a line in the phone's own colours sweeps out from the left while typing.
-                // It is inset and rounded so it never runs into the panel's corners.
-                val sweep by animateFloatAsState(
-                    if (state.query.isNotEmpty()) 1f else 0f,
-                    tween(320, easing = FastOutSlowInEasing),
-                    label = "sweep",
-                )
-                Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(3.dp)) {
-                    HorizontalDivider(Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.outlineVariant)
-                    Box(
-                        Modifier
-                            .fillMaxWidth(sweep)
-                            .height(3.dp)
-                            .clip(CircleShape)
-                            .background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))),
-                    )
-                }
+                androidx.compose.foundation.layout.Spacer(Modifier.height(4.dp))
                 state.message?.let {
                     Text(
                         it,
@@ -450,11 +459,17 @@ fun ResultRow(r: SearchResult, selected: Boolean, onClick: () -> Unit, onLongCli
     val fill by animateColorAsState(if (selected) colors.primaryContainer else Color.Transparent, tween(160), label = "fill")
     val ink by animateColorAsState(if (selected) colors.onPrimaryContainer else colors.onSurface, tween(160), label = "ink")
     val bar by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "bar")
+    // Expressive shape morph: the selected row rounds out into a full pill
+    val corner by androidx.compose.animation.core.animateDpAsState(
+        if (selected) 28.dp else 12.dp,
+        MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "corner",
+    )
     Row(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 1.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(corner))
             .background(fill)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .alpha(if (r.disabled) 0.5f else 1f)

@@ -24,6 +24,8 @@ import dev.foldbar.remind.SamsungReminder
 import dev.foldbar.remind.storeIntent
 import kotlinx.coroutines.launch
 import android.view.KeyEvent
+import android.view.WindowManager
+import dev.foldbar.config.PanelStyle
 import dev.foldbar.config.Config
 import dev.foldbar.config.ConfigStore
 import androidx.activity.result.contract.ActivityResultContracts
@@ -70,6 +72,14 @@ class SearchActivity : ComponentActivity() {
             return
         }
         graph.scope.launch { graph.rootAvailable() } // learn early whether root can reach Samsung Reminder
+        if (config.panelStyle == PanelStyle.BLUR) {
+            // Blur what is behind the panel. Android turns cross-window blur off at times (battery
+            // saver, some power modes); the listener answers at once and on every change, and the
+            // panel goes opaque whenever blur is off.
+            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.attributes = window.attributes.apply { blurBehindRadius = BLUR_RADIUS }
+            windowManager.addCrossWindowBlurEnabledListener(mainExecutor, blurListener)
+        }
         vm = SearchViewModel(
             graph.sources.filter { it.source !in config.hiddenSources }, graph.usage, { Opener.open(this, it) },
             commands = CommandRegistry(
@@ -118,6 +128,7 @@ class SearchActivity : ComponentActivity() {
                     onMove = vm::onMove,
                     onSettings = ::openSettings,
                     cursorMoves = config.spaceSwipeMoves,
+                    blur = blurOn,
                     closeWhenKeyboardHides = actions.sheet == null && actions.confirm == null && !askingPermission,
                     onDeleteReminder = ::deleteReminder,
                     extraRows = { UndoRow(actions) },
@@ -152,7 +163,11 @@ class SearchActivity : ComponentActivity() {
         close()
     }
 
+    private var blurOn by mutableStateOf(false)
+    private val blurListener = java.util.function.Consumer<Boolean> { blurOn = it }
+
     override fun onDestroy() {
+        if (config.panelStyle == PanelStyle.BLUR) windowManager.removeCrossWindowBlurEnabledListener(blurListener)
         if (::vm.isInitialized) vm.cancel()
         super.onDestroy()
     }
@@ -252,5 +267,10 @@ class SearchActivity : ComponentActivity() {
     private fun close() {
         finish()
         overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
+    }
+
+    private companion object {
+        /** In pixels; strong enough that the screen behind reads as colour, not content. */
+        const val BLUR_RADIUS = 90
     }
 }

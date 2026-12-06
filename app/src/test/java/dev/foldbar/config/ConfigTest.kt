@@ -39,6 +39,12 @@ class ConfigTest {
         assertEquals(c, Config.fromMap(c.toMap()))
     }
 
+    @Test fun `the search panel is blurred unless the owner picks opaque`() {
+        assertEquals(PanelStyle.BLUR, Config().panelStyle)
+        assertEquals(PanelStyle.OPAQUE, Config.fromMap(Config(panelStyle = PanelStyle.OPAQUE).toMap()).panelStyle)
+        assertEquals(PanelStyle.BLUR, Config.fromMap(mapOf("panel_style" to "GLASS")).panelStyle)
+    }
+
     @Test fun `apps can never be hidden`() {
         assertEquals(emptySet(), Config.fromMap(mapOf("hidden_sources" to "APP")).hiddenSources)
     }

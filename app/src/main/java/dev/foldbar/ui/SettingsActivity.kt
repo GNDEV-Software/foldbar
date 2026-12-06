@@ -51,6 +51,18 @@ import dev.foldbar.core.setup.Mode
 import dev.foldbar.config.TextSize
 import dev.foldbar.core.search.Source
 import kotlin.math.roundToInt
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.toShape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import dev.foldbar.config.PanelStyle
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -103,11 +115,11 @@ class SettingsActivity : ComponentActivity() {
 fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetup: () -> Unit = {}, onChange: (Config) -> Unit) {
     var picking by remember { mutableStateOf<String?>(null) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
-        // A soft brand-coloured glow behind the hero, reaching up under the status bar.
+        // A soft glow in the phone's accent colour behind the hero, reaching up under the status bar.
         Box(
-            Modifier.fillMaxWidth().height(460.dp).background(
+            Modifier.fillMaxWidth().height(420.dp).background(
                 Brush.radialGradient(
-                    listOf(Indigo.copy(alpha = 0.28f), Purple.copy(alpha = 0.12f), Color.Transparent),
+                    listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), MaterialTheme.colorScheme.tertiary.copy(alpha = 0.06f), Color.Transparent),
                     center = Offset.Unspecified,
                     radius = 900f,
                 ),
@@ -115,7 +127,8 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
         )
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-                Hero(config.modeOverride, version, onSearch)
+                // a phone without root never stores a mode: once set up it simply uses One Hand Operation+
+                Hero(config.modeOverride ?: Mode.NO_ROOT.takeIf { config.setupDone }, version, onSearch)
 
                 Section(tr("Cách mở", "How it opens")) {
                     ValueRow(
@@ -177,6 +190,27 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                     ValueRow(tr("Kiểu phông chữ", "Font style"), config.font.label) { picking = "font" }
                     RowDivider()
                     ValueRow(tr("Kích thước phông chữ", "Font size"), config.textSize.label) { picking = "size" }
+                    RowDivider()
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                        Text(tr("Nền bảng tìm kiếm", "Search panel background"), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            tr(
+                                "Mờ: làm mờ màn hình phía sau. Khi máy tắt hiệu ứng mờ (như lúc tiết kiệm pin), bảng tự chuyển sang đặc.",
+                                "Blur: the screen behind is blurred. When the phone turns blur off (in power saving, say), the panel goes opaque.",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                            PanelStyle.entries.forEachIndexed { i, style ->
+                                SegmentedButton(
+                                    selected = config.panelStyle == style,
+                                    onClick = { onChange(config.copy(panelStyle = style)) },
+                                    shape = SegmentedButtonDefaults.itemShape(i, PanelStyle.entries.size),
+                                ) { Text(style.label) }
+                            }
+                        }
+                    }
                 }
 
                 Section(tr("Nguồn tìm kiếm", "Search sources")) {
@@ -204,36 +238,35 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
     }
 }
 
-private val Indigo = Color(0xFF4F46E5)
-private val Purple = Color(0xFF9333EA)
-
 /** The top of the app's main screen: the logo, the name, how Foldbar opens, and a way into search. */
 @Composable
 private fun Hero(mode: Mode?, version: String, onSearch: () -> Unit) {
-    // The logo breathes gently, a small sign of life on an otherwise still page.
-    val breath by rememberInfiniteTransition(label = "logo").animateFloat(
+    val colors = MaterialTheme.colorScheme
+    // A slowly turning Material "cookie" sits behind the logo, which breathes gently.
+    val motion = rememberInfiniteTransition(label = "logo")
+    val breath by motion.animateFloat(
         initialValue = 1f,
         targetValue = 1.04f,
         animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "breath",
     )
-    Column(Modifier.fillMaxWidth().padding(top = 48.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val turn by motion.animateFloat(0f, 360f, infiniteRepeatable(tween(24_000, easing = androidx.compose.animation.core.LinearEasing)), label = "turn")
+    Column(Modifier.fillMaxWidth().padding(top = 40.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(contentAlignment = Alignment.Center) {
             Box(
-                Modifier.size(180.dp).scale(breath).background(
-                    Brush.radialGradient(listOf(Purple.copy(alpha = 0.35f), Color.Transparent)),
-                    CircleShape,
-                ),
+                Modifier
+                    .size(176.dp)
+                    .graphicsLayer { rotationZ = turn }
+                    .clip(androidx.compose.material3.MaterialShapes.Cookie12Sided.toShape())
+                    .background(colors.primaryContainer),
             )
             AppLogo(Modifier.size(112.dp).scale(breath))
         }
         Text(
             "Foldbar",
-            Modifier.padding(top = 12.dp),
-            style = MaterialTheme.typography.displaySmall.copy(
-                brush = Brush.linearGradient(listOf(Indigo, Purple)),
-                fontWeight = FontWeight.SemiBold,
-            ),
+            Modifier.padding(top = 16.dp),
+            style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.primary,
         )
         Text(
             tr("Tìm mọi thứ trên máy, chỉ một cú vuốt", "Everything on your phone, one swipe away"),
@@ -244,10 +277,10 @@ private fun Hero(mode: Mode?, version: String, onSearch: () -> Unit) {
         )
         // How Foldbar opens on this phone, as a small status chip.
         Row(
-            Modifier.padding(top = 16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceBright).padding(horizontal = 14.dp, vertical = 8.dp),
+            Modifier.padding(top = 16.dp).clip(CircleShape).background(colors.secondaryContainer).padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(8.dp).background(if (mode != null) Color(0xFF22C55E) else Color(0xFFF59E0B), CircleShape))
+            Box(Modifier.size(8.dp).background(if (mode != null) colors.primary else colors.error, CircleShape))
             Text(
                 when (mode) {
                     Mode.ROOT -> tr("Vuốt xuống ở Màn hình chờ", "Swipe down on the Home screen")
@@ -256,20 +289,27 @@ private fun Hero(mode: Mode?, version: String, onSearch: () -> Unit) {
                 },
                 Modifier.padding(start = 8.dp),
                 style = MaterialTheme.typography.labelLarge,
+                color = colors.onSecondaryContainer,
             )
-            Text(" · v$version", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(" · v$version", style = MaterialTheme.typography.labelLarge, color = colors.onSecondaryContainer.copy(alpha = 0.7f))
         }
-        Row(
-            Modifier
-                .padding(top = 24.dp)
-                .clip(CircleShape)
-                .background(Brush.horizontalGradient(listOf(Indigo, Purple)))
-                .clickable(onClick = onSearch)
-                .padding(horizontal = 28.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        // A large filled button whose corners tighten while pressed (the Expressive press morph).
+        val press = remember { MutableInteractionSource() }
+        val pressed by press.collectIsPressedAsState()
+        val corner by androidx.compose.animation.core.animateDpAsState(
+            if (pressed) 16.dp else 40.dp,
+            MaterialTheme.motionScheme.fastSpatialSpec(),
+            label = "press",
+        )
+        androidx.compose.material3.Button(
+            onClick = onSearch,
+            modifier = Modifier.padding(top = 24.dp).heightIn(min = 64.dp),
+            shape = RoundedCornerShape(corner),
+            interactionSource = press,
+            contentPadding = PaddingValues(horizontal = 32.dp),
         ) {
-            Icon(painterResource(R.drawable.ic_tile), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-            Text(tr("Mở tìm kiếm", "Open search"), Modifier.padding(start = 10.dp), color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Icon(painterResource(R.drawable.ic_tile), contentDescription = null, modifier = Modifier.size(24.dp))
+            Text(tr("Mở tìm kiếm", "Open search"), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleLarge)
         }
     }
 }
@@ -278,7 +318,7 @@ private fun Hero(mode: Mode?, version: String, onSearch: () -> Unit) {
 @Composable
 private fun AppLogo(modifier: Modifier) {
     BoxWithConstraints(
-        modifier.shadow(16.dp, RoundedCornerShape(30), ambientColor = Purple, spotColor = Purple).clip(RoundedCornerShape(30)),
+        modifier.shadow(12.dp, RoundedCornerShape(30)).clip(RoundedCornerShape(30)),
         contentAlignment = Alignment.Center,
     ) {
         val full = maxWidth * (108f / 72f)
@@ -287,27 +327,61 @@ private fun AppLogo(modifier: Modifier) {
     }
 }
 
-/** A titled group of rows on one rounded card, as in the system settings. */
+/**
+ * A titled group of rows, laid out as Material 3 Expressive lists are: each row its own rounded
+ * block, large corners at the ends of the group, small ones where rows meet, a slim gap between.
+ */
 @Composable
 internal fun Section(title: String, rows: @Composable () -> Unit) {
     Text(
         title,
-        Modifier.padding(start = 36.dp, top = 24.dp, bottom = 8.dp),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Modifier.padding(start = 32.dp, top = 28.dp, bottom = 10.dp),
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
     )
     Column(
         Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(SECTION_CORNER))
             .background(MaterialTheme.colorScheme.surfaceBright),
     ) { rows() }
 }
 
+private val SECTION_CORNER = 24.dp
+private val ROW_GAP = 3.dp
+private val INNER_CORNER = 6.dp
+
+/**
+ * The gap between two rows of a [Section], in the page colour. Small concave corners are painted
+ * into the rows on either side, so the rows read as separate rounded blocks.
+ */
 @Composable
 internal fun RowDivider() {
-    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    val page = MaterialTheme.colorScheme.surfaceContainer
+    Box(
+        Modifier.fillMaxWidth().height(ROW_GAP).drawBehind {
+            val r = INNER_CORNER.toPx()
+            val w = size.width
+            val h = size.height
+            drawRect(page)
+            fun corner(cx: Float, cy: Float, x: Float, y: Float, start: Float) {
+                // a square of side r at the corner, less the quarter circle that rounds it
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(x, y)
+                    arcTo(androidx.compose.ui.geometry.Rect(Offset(cx, cy), r), start, 90f, false)
+                    close()
+                }
+                drawPath(path, page)
+            }
+            // above the gap: the bottom corners of the row before
+            corner(r, -r, 0f, 0f, 90f)
+            corner(w - r, -r, w, 0f, 0f)
+            // below the gap: the top corners of the row after
+            corner(r, h + r, 0f, h, 180f)
+            corner(w - r, h + r, w, h, 270f)
+        },
+    )
 }
 
 @Composable
@@ -320,7 +394,15 @@ internal fun SwitchRow(title: String, subtitle: String?, checked: Boolean, enabl
             Text(title, style = MaterialTheme.typography.bodyLarge)
             subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            enabled = enabled,
+            // a tick in the thumb when on, as Material You switches show it
+            thumbContent = if (checked) {
+                { Icon(painterResource(R.drawable.ic_check), contentDescription = null, modifier = Modifier.size(SwitchDefaults.IconSize)) }
+            } else null,
+        )
     }
 }
 
