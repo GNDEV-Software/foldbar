@@ -76,6 +76,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import dev.foldbar.R
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import dev.foldbar.config.Config
 import dev.foldbar.core.text.CursorPad
 import dev.foldbar.config.FontChoice
@@ -277,11 +280,15 @@ fun SearchScreen(
                     )
                 }
                 extraRows()
-                for (command in state.commandSuggestions) {
-                    PanelRow(tr("Lệnh", "Command"), "/${command.name}", command.hint, onClick = { onQuery("/${command.name} ") })
+                if (state.commandSuggestions.isNotEmpty()) {
+                    Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                        for (command in state.commandSuggestions) {
+                            PanelRow("/${command.name}", command.hint.substringAfter(' ', command.hint), null, onClick = { onQuery("/${command.name} ") })
+                        }
+                    }
                 }
                 state.commandPreview?.let { p ->
-                    PanelRow(if (p.canRun) tr("Nhắc", "Remind") else tr("Thiếu", "Missing"), p.title, p.subtitle, onClick = onSubmit, dim = !p.canRun)
+                    PanelRow(p.label ?: if (p.canRun) tr("Nhắc", "Remind") else tr("Thiếu", "Missing"), p.title, p.subtitle, onClick = onSubmit, dim = !p.canRun)
                 }
                 if (state.query.trim().equals("/remind", ignoreCase = true)) {
                     Text(
@@ -383,7 +390,7 @@ fun PanelRow(label: String, title: String, subtitle: String?, onClick: () -> Uni
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(label, Modifier.width(64.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+        Text(label, Modifier.width(72.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             subtitle?.let {

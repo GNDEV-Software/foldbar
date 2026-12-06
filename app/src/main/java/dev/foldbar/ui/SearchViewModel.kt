@@ -130,7 +130,7 @@ class SearchViewModel(
                 permissionRows = emptyList(),
                 message = null,
                 commandSuggestions = if (resolved == null) commands.suggestions(text) else emptyList(),
-                commandPreview = resolved?.first?.takeIf { args.isNotEmpty() }?.preview(args, now()),
+                commandPreview = resolved?.first?.takeIf { args.isNotEmpty() || !it.needsArgs }?.preview(args, now()),
                 reminders = if (resolved?.first?.name == "remind" && args.isEmpty()) {
                     reminders().sortedBy { r -> r.atEpochMillis }
                 } else emptyList(),
@@ -141,8 +141,10 @@ class SearchViewModel(
     fun onSubmit() {
         val text = _state.value.query
         if (commands.isCommandInput(text)) {
-            val (command, args) = commands.resolve(text) ?: return
-            if (args.isNotEmpty() && command.run(args, now())) _state.update { it.copy(finished = true) }
+            val (command, args) = commands.resolve(text)
+                // a half-typed name: Enter finishes it, as tapping the first suggestion would
+                ?: return commands.suggestions(text).firstOrNull()?.let { onQuery("/${it.name} ") } ?: Unit
+            if ((args.isNotEmpty() || !command.needsArgs) && command.run(args, now())) _state.update { it.copy(finished = true) }
             return
         }
         _state.value.run { results.getOrNull(selected) }?.let(::onTap)

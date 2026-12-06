@@ -263,4 +263,27 @@ class SearchViewModelTest {
         gate.complete(Unit)
         assertEquals(listOf("app:zalo", "s"), vm.state.value.results.map { it.key })
     }
+
+    @Test
+    fun submitOnAPartialCommandNameCompletesIt() = runTest {
+        val vm = commandVm(FakeSource(Source.APP) { emptyList() })
+        vm.onQuery("/re")
+        vm.onSubmit()
+        assertEquals("/remind ", vm.state.value.query)
+        assertFalse(vm.state.value.finished)
+    }
+
+    @Test
+    fun aCommandWithoutArgumentsPreviewsAndRunsBare() = runTest {
+        var ran = 0
+        val vm = SearchViewModel(
+            listOf(FakeSource(Source.APP) { emptyList() }), FakeUsage(), { OpenOutcome.Opened }, CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+            commands = CommandRegistry(listOf(dev.foldbar.command.ActionCommand("flash", { "Đèn pin" }, { "" }) { ran++; true })),
+        )
+        vm.onQuery("/flash")
+        assertEquals("Đèn pin", vm.state.value.commandPreview?.title)
+        vm.onSubmit()
+        assertEquals(1, ran)
+        assertTrue(vm.state.value.finished)
+    }
 }

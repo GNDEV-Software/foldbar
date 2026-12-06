@@ -5,6 +5,18 @@ import android.Manifest
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.hardware.camera2.CameraManager
+import android.os.Handler
+import android.os.Looper
+import android.provider.AlarmClock
+import dev.foldbar.command.ActionCommand
+import dev.foldbar.command.AlarmCommand
+import dev.foldbar.command.CalcCommand
+import dev.foldbar.command.Commands
+import dev.foldbar.command.TimerCommand
+import dev.foldbar.core.text.tr
 import android.view.KeyEvent
 import dev.foldbar.config.Config
 import dev.foldbar.config.ConfigStore
@@ -48,7 +60,20 @@ class SearchActivity : ComponentActivity() {
         config = ConfigStore(this).load()
         vm = SearchViewModel(
             graph.sources.filter { it.source !in config.hiddenSources }, graph.usage, { Opener.open(this, it) },
-            commands = CommandRegistry(listOf(RemindCommand(::addReminder))),
+            commands = CommandRegistry(
+                listOf(
+                    RemindCommand(::addReminder),
+                    TimerCommand(::addReminder),
+                    AlarmCommand(::setAlarm),
+                    CalcCommand(::copy),
+                    Commands.web(::openLink),
+                    Commands.map(::openLink),
+                    Commands.youtube(::openLink),
+                    Commands.translate(::openLink),
+                    ActionCommand("flash", { tr("Bật / tắt đèn pin", "Flashlight on / off") }, { "" }, ::toggleTorch),
+                    ActionCommand("settings", { tr("Cài đặt Foldbar", "Foldbar settings") }, { "" }) { openSettings(); false },
+                ),
+            ),
             reminders = { Reminders.store(this).all() },
         )
 
@@ -131,6 +156,44 @@ class SearchActivity : ComponentActivity() {
             closeAfterPermission = true
             launchPermission(Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    private fun copy(text: String) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Foldbar", text))
+    }
+
+    /** Hands a link to whichever app opens it. False (and a message) when none does. */
+    private fun openLink(link: String): Boolean = start(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+
+    private fun setAlarm(hour: Int, minute: Int, message: String): Boolean = start(
+        Intent(AlarmClock.ACTION_SET_ALARM)
+            .putExtra(AlarmClock.EXTRA_HOUR, hour)
+            .putExtra(AlarmClock.EXTRA_MINUTES, minute)
+            .putExtra(AlarmClock.EXTRA_MESSAGE, message)
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true),
+    )
+
+    private fun start(intent: Intent): Boolean = try {
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (e: Exception) {
+        vm.showMessage(tr("Không có ứng dụng nào mở được mục này", "No app can open this"))
+        false
+    }
+
+    /** Flips the torch: asks the camera service for its current state, then sets the opposite. */
+    private fun toggleTorch(): Boolean = try {
+        val cameras = applicationContext.getSystemService(CameraManager::class.java)
+        cameras.registerTorchCallback(object : CameraManager.TorchCallback() {
+            override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+                cameras.unregisterTorchCallback(this)
+                runCatching { cameras.setTorchMode(cameraId, !enabled) }
+            }
+        }, Handler(Looper.getMainLooper()))
+        true
+    } catch (e: Exception) {
+        vm.showMessage(tr("Không bật được đèn pin", "Couldn't switch the flashlight"))
+        false
     }
 
     private fun deleteReminder(reminder: Reminder) {
