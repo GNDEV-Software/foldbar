@@ -25,6 +25,7 @@ import dev.foldbar.remind.storeIntent
 import kotlinx.coroutines.launch
 import android.view.KeyEvent
 import android.view.View
+import androidx.compose.ui.graphics.toArgb
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import dev.foldbar.config.Config
@@ -81,7 +82,7 @@ class SearchActivity : ComponentActivity() {
                 val view = View(this)
                 content.addView(view, 0, FrameLayout.LayoutParams(0, 0))
                 val corner = PANEL_CORNER_DP * resources.displayMetrics.density
-                blurOn = SamsungBlur.apply(view, SAMSUNG_BLUR_RADIUS, 0, corner)
+                blurOn = SamsungBlur.apply(view, SAMSUNG_BLUR_RADIUS, glassTint(), corner)
                 if (blurOn) blurView = view else content.removeView(view)
             }
         }
@@ -172,6 +173,17 @@ class SearchActivity : ComponentActivity() {
 
     private var blurOn by mutableStateOf(false)
     private var blurView: View? = null
+
+    /**
+     * The blur is tinted with the theme's panel colour, so at 100 % the panel is frosted glass in the
+     * phone's colours rather than raw wallpaper, and text on it keeps its contrast.
+     */
+    private fun glassTint(): Int {
+        val dark = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val scheme = if (dark) androidx.compose.material3.dynamicDarkColorScheme(this) else androidx.compose.material3.dynamicLightColorScheme(this)
+        return scheme.surfaceContainer.copy(alpha = GLASS_TINT).toArgb()
+    }
 
     /** Keeps the blur view exactly under the panel as it animates in and grows with the results. */
     private fun placeBlur(bounds: androidx.compose.ui.geometry.Rect) {
@@ -295,6 +307,8 @@ class SearchActivity : ComponentActivity() {
         /** In pixels; strong enough that the screen behind reads as colour, not content. */
         /** The panel's corner radius, which the blur under it follows. */
         const val PANEL_CORNER_DP = 32f
+        /** Strength of the theme tint inside the blur: enough for text, still glass. */
+        const val GLASS_TINT = 0.55f
         /** One UI's blur radius runs on its own scale. */
         const val SAMSUNG_BLUR_RADIUS = 160
     }

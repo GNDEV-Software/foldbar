@@ -171,6 +171,9 @@ private fun typographyFor(font: FontChoice, size: TextSize): Typography {
     )
 }
 
+/** How solid the search panel is (1 solid, 0 only the blur), for the rows drawn inside it. */
+val LocalPanelFill = androidx.compose.runtime.compositionLocalOf { 1f }
+
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SearchScreen(
@@ -204,9 +207,13 @@ fun SearchScreen(
     var imeSeen by remember { mutableStateOf(false) }
     if (imeVisible) imeSeen = true
     val windowFocused = LocalWindowInfo.current.isWindowFocused
-    // ...but only before anything was typed: with results showing, the owner hides the keyboard to see them
-    // all, and Back (which now reaches the app) closes the panel.
-    val closeOnHide = closesOnKeyboardHide(state.query)
+    // ...unless a search has results showing: then the owner hides the keyboard to see them all, and
+    // Back (which now reaches the app) closes the panel.
+    // results, a command's preview or its suggestions all count as something on screen
+    val closeOnHide = closesOnKeyboardHide(
+        state.query,
+        hasResults = state.results.isNotEmpty() || state.commandPreview != null || state.commandSuggestions.isNotEmpty(),
+    )
     LaunchedEffect(imeVisible, closeWhenKeyboardHides, windowFocused, closeOnHide) {
         if (imeSeen && !imeVisible && closeWhenKeyboardHides && windowFocused && closeOnHide) {
             delay(250)
@@ -261,6 +268,8 @@ fun SearchScreen(
             tonalElevation = if (blur) 0.dp else 6.dp,
             shadowElevation = if (blur) 0.dp else 8.dp,
         ) {
+            // rows inside the panel take the same see-through level as the panel itself
+            androidx.compose.runtime.CompositionLocalProvider(LocalPanelFill provides fill) {
             Column(Modifier.padding(top = 8.dp)) {
                 // The search field: a pill inside the panel, outlined in the accent colour while typing.
                 val typingNow = state.query.isNotEmpty()
@@ -461,6 +470,7 @@ fun SearchScreen(
                     }
                 }
             }
+            }
         }
     }
 }
@@ -470,7 +480,9 @@ fun SearchScreen(
 fun ResultRow(r: SearchResult, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
     // The selected row is a filled pill with bold text and an Enter hint, so it reads at a glance.
     val colors = MaterialTheme.colorScheme
-    val fill by animateColorAsState(if (selected) colors.primaryContainer else Color.Transparent, tween(160), label = "fill")
+    // as see-through as the panel, never fully clear, so the selection reads at every blur level
+    val glass = 0.45f + 0.55f * LocalPanelFill.current
+    val fill by animateColorAsState(if (selected) colors.primaryContainer.copy(alpha = glass) else Color.Transparent, tween(160), label = "fill")
     val ink by animateColorAsState(if (selected) colors.onPrimaryContainer else colors.onSurface, tween(160), label = "ink")
     val bar by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "bar")
     // Expressive shape morph: the selected row rounds out into a full pill
@@ -531,7 +543,7 @@ fun ResultRow(r: SearchResult, selected: Boolean, onClick: () -> Unit, onLongCli
                 Modifier
                     .padding(start = 8.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(colors.primary)
+                    .background(colors.primary.copy(alpha = 0.7f + 0.3f * LocalPanelFill.current))
                     .padding(horizontal = 8.dp, vertical = 2.dp),
                 color = colors.onPrimary,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
