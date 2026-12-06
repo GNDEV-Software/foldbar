@@ -53,7 +53,19 @@ class ConfigTest {
         assertEquals(0.75f, Config(blurPercent = 25).panelAlpha)
     }
 
-    @Test fun `apps can never be hidden`() {
-        assertEquals(emptySet(), Config.fromMap(mapOf("hidden_sources" to "APP")).hiddenSources)
+    @Test fun `search zoom runs from 50 to 130 percent and starts at 100`() {
+        assertEquals(100, Config().searchZoom)
+        assertEquals(70, Config.fromMap(Config(searchZoom = 70).toMap()).searchZoom)
+        assertEquals(50, Config.fromMap(mapOf("search_zoom" to "10")).searchZoom)
+        assertEquals(130, Config.fromMap(mapOf("search_zoom" to "500")).searchZoom)
+        assertEquals(100, Config.fromMap(mapOf("search_zoom" to "big")).searchZoom)
+    }
+
+    @Test fun `apps can be switched off like any other connector`() {
+        assertEquals(setOf(dev.foldbar.core.search.Source.APP), Config.fromMap(mapOf("hidden_sources" to "APP")).hiddenSources)
+    }
+
+    @Test fun `results made from the query are not connectors and cannot be switched off`() {
+        assertEquals(emptySet(), Config.fromMap(mapOf("hidden_sources" to "WEB,CALC")).hiddenSources)
     }
 }

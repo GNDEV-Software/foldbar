@@ -217,7 +217,41 @@ fun SearchScreen(
     panelAlpha: Float = 1f,
     /** Where the panel is on screen, in window pixels, for the blur that sits under it. */
     onPanelBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
+    /** The owner's size for the whole panel, 0.5 to 1.3. */
+    zoom: Float = 1f,
+    /** Window pixels to keep the panel out of on each side: a half-open fold (see core.fold). */
+    keepOut: dev.foldbar.core.fold.Area = dev.foldbar.core.fold.Area(0, 0, 0, 0),
     extraRows: @Composable () -> Unit = {},
+) {
+    // Zoom scales everything the panel draws, text and spacing alike, by scaling its density.
+    val base = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density * zoom, base.fontScale),
+    ) {
+        SearchPanel(state, onQuery, onSubmit, onTap, onLongPress, onDismiss, onGrant, onDeleteReminder, onMove, onSettings, cursorMoves, closeWhenKeyboardHides, blur, panelAlpha, onPanelBounds, keepOut, extraRows)
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun SearchPanel(
+    state: SearchState,
+    onQuery: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onTap: (SearchResult) -> Unit,
+    onLongPress: (SearchResult) -> Unit,
+    onDismiss: () -> Unit,
+    onGrant: (Source) -> Unit,
+    onDeleteReminder: (Reminder) -> Unit,
+    onMove: (Int) -> Unit,
+    onSettings: () -> Unit,
+    cursorMoves: Boolean,
+    closeWhenKeyboardHides: Boolean,
+    blur: Boolean,
+    panelAlpha: Float,
+    onPanelBounds: (androidx.compose.ui.geometry.Rect) -> Unit,
+    keepOut: dev.foldbar.core.fold.Area,
+    extraRows: @Composable () -> Unit,
 ) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -263,7 +297,11 @@ fun SearchScreen(
             .fillMaxSize()
             .background(Color.Black.copy(alpha = (if (blur) 0.3f else 0.45f) * enter.coerceIn(0f, 1f)))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
-            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.ime))
+            // the larger of the bars, the keyboard and a half-open fold, side by side
+            .windowInsetsPadding(
+                WindowInsets.statusBars.union(WindowInsets.ime)
+                    .union(WindowInsets(keepOut.left, keepOut.top, keepOut.right, keepOut.bottom)),
+            )
             .padding(horizontal = 12.dp, vertical = 20.dp),
         contentAlignment = Alignment.TopCenter,
     ) {

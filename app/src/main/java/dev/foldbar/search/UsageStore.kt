@@ -31,7 +31,15 @@ class UsageStore(context: Context) : UsageStoreApi {
             .apply()
     }
 
-    override fun recent(limit: Int): List<SearchResult> = readRecents().take(limit)
+    /**
+     * Settings pages are labelled again in the app's current language: a recent entry keeps the words
+     * it was saved with, which may be the other language (or an old two-language subtitle).
+     */
+    override fun recent(limit: Int): List<SearchResult> = readRecents().take(limit).map { r ->
+        if (r.source != dev.foldbar.core.search.Source.SETTING) return@map r
+        val entry = SettingsCatalog.entries.firstOrNull { "setting:${it.id}" == r.key } ?: return@map r
+        SettingsCatalog.result(entry, r.score, english = dev.foldbar.core.text.Lang.english)
+    }
 
     override fun forget(key: String) {
         val updated = readRecents().filter { it.key != key }

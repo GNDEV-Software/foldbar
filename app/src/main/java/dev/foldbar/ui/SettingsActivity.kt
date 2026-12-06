@@ -188,6 +188,30 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                     RowDivider()
                     ValueRow(tr("Kích thước phông chữ", "Font size"), config.textSize.label) { picking = "size" }
                     RowDivider()
+                    var zoom by remember(config.searchZoom) { mutableStateOf(config.searchZoom) }
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                        Row {
+                            Text(tr("Cỡ bảng tìm kiếm", "Search panel size"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text("$zoom %", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text(
+                            tr("Phóng to hoặc thu nhỏ cả ô tìm kiếm lẫn kết quả", "Makes the search box and its results larger or smaller"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        StepSlider(
+                            value = zoom,
+                            range = Config.MIN_ZOOM..Config.MAX_ZOOM,
+                            step = 10,
+                            onMove = { zoom = it },
+                            onDone = { onChange(config.copy(searchZoom = it)) },
+                        )
+                        Row {
+                            Text("${Config.MIN_ZOOM} %", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${Config.MAX_ZOOM} %", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    RowDivider()
                     // dragging only moves the thumb; the setting is saved once, when the finger lifts
                     var blur by remember(config.blurPercent) { mutableStateOf(config.blurPercent) }
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
@@ -217,10 +241,9 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                     }
                 }
 
-                Section(tr("Nguồn tìm kiếm", "Search sources")) {
-                    SwitchRow(tr("Ứng dụng", "Apps"), tr("Luôn bật", "Always on"), checked = true, enabled = false) {}
-                    for (source in Source.entries.filter { it != Source.APP && it.searchable }) {
-                        RowDivider()
+                Section(tr("Trình kết nối", "Connectors")) {
+                    Source.entries.filter { it.searchable }.forEachIndexed { i, source ->
+                        if (i > 0) RowDivider()
                         SwitchRow(source.label(), null, source !in config.hiddenSources) { on ->
                             onChange(config.copy(hiddenSources = if (on) config.hiddenSources - source else config.hiddenSources + source))
                         }

@@ -42,4 +42,14 @@ class SettingsCatalogTest {
         assertNotNull(SettingsCatalog.score("pin", battery))
         assertNotNull(SettingsCatalog.score("battery", battery))
     }
+
+    @Test fun `a result reads only in the app's language`() {
+        val security = SettingsCatalog.entries.first { it.labelEn == "Security" }
+        val en = SettingsCatalog.result(security, 50, english = true)
+        assertEquals("Security", en.title)
+        assertEquals(null, en.subtitle)
+        val vi = SettingsCatalog.result(security, 50, english = false)
+        assertEquals(security.labelVi, vi.title)
+        assertEquals(null, vi.subtitle)
+    }
 }

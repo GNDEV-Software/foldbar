@@ -25,6 +25,8 @@ import dev.foldbar.remind.storeIntent
 import kotlinx.coroutines.launch
 import android.view.KeyEvent
 import android.view.View
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.graphics.toArgb
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -74,6 +76,7 @@ class SearchActivity : ComponentActivity() {
             return
         }
         graph.scope.launch { graph.rootAvailable() } // learn early whether root can reach Samsung Reminder
+        watchFold()
         if (config.blurPercent > 0) {
             // Only the panel is blurred, never the whole screen: a bare view sits right under the
             // panel, kept to its size and corners, and One UI blurs whatever lies behind that view.
@@ -82,7 +85,7 @@ class SearchActivity : ComponentActivity() {
                 val content = findViewById<ViewGroup>(android.R.id.content)
                 val view = newBlurView()
                 content.addView(view, 0, FrameLayout.LayoutParams(0, 0))
-                val corner = PANEL_CORNER_DP * resources.displayMetrics.density
+                val corner = PANEL_CORNER_DP * resources.displayMetrics.density * config.searchZoom / 100f
                 // extras only for tuning the look from adb; normal launches use the defaults
                 val preset = intent.getStringExtra("blur_preset")?.takeIf { it != "NONE" }
                 val tint = intent.getFloatExtra("glass_tint", GLASS_TINT)
@@ -147,6 +150,8 @@ class SearchActivity : ComponentActivity() {
                     blur = blurOn,
                     panelAlpha = config.panelAlpha,
                     onPanelBounds = ::placeBlur,
+                    zoom = config.searchZoom / 100f,
+                    keepOut = keepOut,
                     closeWhenKeyboardHides = actions.sheet == null && actions.confirm == null && !askingPermission,
                     onDeleteReminder = ::deleteReminder,
                     extraRows = { UndoRow(actions) },
@@ -182,6 +187,33 @@ class SearchActivity : ComponentActivity() {
     }
 
     private var blurOn by mutableStateOf(false)
+
+    /** Pixels to keep clear on each side of the window, so the panel stays off a half-open fold. */
+    private var keepOut by mutableStateOf(dev.foldbar.core.fold.Area(0, 0, 0, 0))
+
+    /** Follows the fold through Jetpack WindowManager for as long as the panel is on screen. */
+    private fun watchFold() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                androidx.window.layout.WindowInfoTracker.getOrCreate(this@SearchActivity)
+                    .windowLayoutInfo(this@SearchActivity)
+                    .collect { info ->
+                        val w = androidx.window.layout.WindowMetricsCalculator.getOrCreate()
+                            .computeCurrentWindowMetrics(this@SearchActivity).bounds
+                        val window = dev.foldbar.core.fold.Area(w.left, w.top, w.right, w.bottom)
+                        val fold = info.displayFeatures.filterIsInstance<androidx.window.layout.FoldingFeature>().firstOrNull()?.let { f ->
+                            dev.foldbar.core.fold.Fold(
+                                dev.foldbar.core.fold.Area(f.bounds.left, f.bounds.top, f.bounds.right, f.bounds.bottom),
+                                vertical = f.orientation == androidx.window.layout.FoldingFeature.Orientation.VERTICAL,
+                                halfOpen = f.state == androidx.window.layout.FoldingFeature.State.HALF_OPENED,
+                            )
+                        }
+                        val area = dev.foldbar.core.fold.panelArea(window, fold)
+                        keepOut = dev.foldbar.core.fold.Area(area.left - window.left, area.top - window.top, window.right - area.right, window.bottom - area.bottom)
+                    }
+            }
+        }
+    }
     private var blurView: View? = null
     private var lastBounds: androidx.compose.ui.geometry.Rect? = null
 

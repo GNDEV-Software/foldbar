@@ -52,6 +52,18 @@ object SettingsCatalog {
     )
 
     /** Best score of the query against both labels and every keyword. */
+    /**
+     * The result row for [entry], labelled in the app's language only. Both languages still match a
+     * search (see [score]); showing the other one as a subtitle read as a stray foreign description.
+     */
+    fun result(entry: SettingEntry, score: Int, english: Boolean) = dev.foldbar.core.search.SearchResult(
+        key = "setting:${entry.id}",
+        source = dev.foldbar.core.search.Source.SETTING,
+        title = if (english) entry.labelEn else entry.labelVi,
+        score = score,
+        target = entry.target,
+    )
+
     fun score(query: String, entry: SettingEntry): Int? =
         (listOf(entry.labelVi, entry.labelEn) + entry.keywords)
             .mapNotNull { FuzzyMatcher.score(query, it) }

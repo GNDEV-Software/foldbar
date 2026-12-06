@@ -53,13 +53,15 @@ data class Config(
     val setupDone: Boolean = false,
     /** Root or no-root mode chosen by the owner; null means detected. */
     val modeOverride: Mode? = null,
-    /** Sources left out of the search. Apps are always searched. */
+    /** Connectors left out of the search; apps can be switched off too. */
     val hiddenSources: Set<Source> = emptySet(),
     /**
      * How see-through the search panel is over the blurred screen behind it:
      * 0 is a solid panel, 100 leaves only the blur.
      */
     val blurPercent: Int = 30,
+    /** Size of the whole search panel, in percent of normal. */
+    val searchZoom: Int = 100,
 ) {
     /** The panel's opacity for [blurPercent]: 1 at 0 %, 0 at 100 %. */
     val panelAlpha: Float get() = 1f - blurPercent / 100f
@@ -76,6 +78,7 @@ data class Config(
         SETUP_DONE to setupDone.toString(),
         MODE to (modeOverride?.name ?: ""),
         BLUR_PERCENT to blurPercent.toString(),
+        SEARCH_ZOOM to searchZoom.toString(),
     )
 
     companion object {
@@ -93,6 +96,9 @@ data class Config(
         const val HIDDEN_SOURCES = "hidden_sources"
         const val BLUR_PERCENT = "blur_percent"
         const val MAX_BLUR_PERCENT = 100
+        const val SEARCH_ZOOM = "search_zoom"
+        const val MIN_ZOOM = 50
+        const val MAX_ZOOM = 130
 
         fun fromMap(map: Map<String, String>): Config {
             val d = Config()
@@ -108,8 +114,9 @@ data class Config(
                 modeOverride = Mode.entries.firstOrNull { it.name == map[MODE] },
                 hiddenSources = map[HIDDEN_SOURCES].orEmpty().split(',')
                     .mapNotNull { name -> Source.entries.firstOrNull { it.name == name } }
-                    .filter { it != Source.APP }.toSet(),
+                    .filter { it.searchable }.toSet(),
                 blurPercent = (map[BLUR_PERCENT]?.toIntOrNull() ?: d.blurPercent).coerceIn(0, MAX_BLUR_PERCENT),
+                searchZoom = (map[SEARCH_ZOOM]?.toIntOrNull() ?: d.searchZoom).coerceIn(MIN_ZOOM, MAX_ZOOM),
             )
         }
     }

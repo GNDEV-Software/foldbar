@@ -24,16 +24,6 @@ class SettingSource(context: Context) : SearchSource {
 
     // the first call resolves every catalog page through the package manager, so none of it runs on the main thread
     override suspend fun search(query: String): List<SearchResult> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { entries.mapNotNull { e ->
-        SettingsCatalog.score(query, e)?.let { score ->
-            SearchResult(
-                key = "setting:${e.id}",
-                source = Source.SETTING,
-                // lead with the label in the phone's language; the other one is the subtitle
-                title = if (vietnamese) e.labelVi else e.labelEn,
-                subtitle = (if (vietnamese) e.labelEn else e.labelVi).takeIf { e.labelEn != e.labelVi },
-                score = score,
-                target = e.target,
-            )
-        }
+        SettingsCatalog.score(query, e)?.let { score -> SettingsCatalog.result(e, score, english = !vietnamese) }
     } }
 }
