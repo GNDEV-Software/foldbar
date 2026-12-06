@@ -91,6 +91,23 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import dev.foldbar.core.search.Source
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 
 fun Source.label(): String = when (this) {
     Source.APP -> tr("Ứng dụng", "Apps")
@@ -181,10 +198,19 @@ fun SearchScreen(
     var field by remember { mutableStateOf(TextFieldValue(shown, TextRange(state.query.length))) }
     if (field.text != shown) field = TextFieldValue(shown, TextRange(state.query.length))
 
+    // The panel drops in from just above while the scrim fades up behind it.
+    var entered by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { entered = true }
+    val enter by animateFloatAsState(
+        if (entered) 1f else 0f,
+        spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
+        label = "enter",
+    )
+
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f))
+            .background(Color.Black.copy(alpha = 0.45f * enter.coerceIn(0f, 1f)))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
             .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.ime))
             .padding(horizontal = 12.dp, vertical = 20.dp),
@@ -194,6 +220,16 @@ fun SearchScreen(
             modifier = Modifier
                 .widthIn(max = 600.dp)
                 .fillMaxWidth()
+                .graphicsLayer {
+                    alpha = enter.coerceIn(0f, 1f)
+                    translationY = (1f - enter) * -48.dp.toPx()
+                    val s = 0.94f + 0.06f * enter
+                    scaleX = s
+                    scaleY = s
+                    transformOrigin = TransformOrigin(0.5f, 0f)
+                }
+                // results coming and going grow and shrink the panel instead of snapping it
+                .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
                 // swallow taps so only the scrim dismisses
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
             shape = RoundedCornerShape(24.dp),
@@ -202,8 +238,25 @@ fun SearchScreen(
         ) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).padding(start = 20.dp, top = 18.dp, bottom = 18.dp)) {
-                    if (state.query.isEmpty()) {
+                // The magnifier takes the brand colour once there is something to search for.
+                val typing = state.query.isNotEmpty()
+                val glass by animateColorAsState(
+                    if (typing) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    label = "glass",
+                )
+                val glassScale by animateFloatAsState(if (typing) 1.12f else 1f, spring(dampingRatio = 0.45f), label = "glassScale")
+                Icon(
+                    painterResource(R.drawable.ic_tile),
+                    contentDescription = null,
+                    tint = glass,
+                    modifier = Modifier.padding(start = 18.dp).size(22.dp).scale(glassScale),
+                )
+                Box(Modifier.weight(1f).padding(start = 12.dp, top = 18.dp, bottom = 18.dp)) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = state.query.isEmpty(),
+                        enter = fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 12 },
+                        exit = fadeOut(tween(120)),
+                    ) {
                         Text(
                             tr("Tìm ứng dụng, cài đặt, danh bạ, tin nhắn, tệp… hoặc gõ /", "Search apps, settings, contacts, messages, files… or type /"),
                             style = MaterialTheme.typography.titleMedium,
@@ -270,7 +323,21 @@ fun SearchScreen(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 }
-                HorizontalDivider()
+                // Under the field, a brand-coloured line sweeps out from the left while typing.
+                val sweep by animateFloatAsState(
+                    if (state.query.isNotEmpty()) 1f else 0f,
+                    tween(320, easing = FastOutSlowInEasing),
+                    label = "sweep",
+                )
+                Box(Modifier.fillMaxWidth().height(2.dp)) {
+                    HorizontalDivider(Modifier.align(Alignment.Center))
+                    Box(
+                        Modifier
+                            .fillMaxWidth(sweep)
+                            .height(2.dp)
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF4F46E5), Color(0xFF9333EA), MaterialTheme.colorScheme.primary))),
+                    )
+                }
                 state.message?.let {
                     Text(
                         it,
@@ -325,9 +392,20 @@ fun SearchScreen(
                 LaunchedEffect(state.selected, state.results.size) {
                     if (state.selected in state.results.indices) list.animateScrollToItem(state.selected)
                 }
-                LazyColumn(Modifier.fillMaxWidth(), state = list) {
+                LazyColumn(Modifier.fillMaxWidth(), state = list, contentPadding = PaddingValues(vertical = 6.dp)) {
                     itemsIndexed(state.results, key = { _, r -> r.key }) { index, r ->
-                        ResultRow(r, selected = index == state.selected, onClick = { onTap(r) }, onLongClick = { onLongPress(r) })
+                        ResultRow(
+                            r,
+                            selected = index == state.selected,
+                            onClick = { onTap(r) },
+                            onLongClick = { onLongPress(r) },
+                            // new results fade in, and ones that change place glide there
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(200),
+                                placementSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                fadeOutSpec = tween(120),
+                            ),
+                        )
                     }
                     items(state.permissionRows) { source ->
                         Text(
@@ -345,20 +423,45 @@ fun SearchScreen(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ResultRow(r: SearchResult, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+fun ResultRow(r: SearchResult, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+    // The selected row is a filled pill with an accent bar and an Enter hint, so it reads at a glance.
+    val colors = MaterialTheme.colorScheme
+    val fill by animateColorAsState(if (selected) colors.primaryContainer else Color.Transparent, tween(160), label = "fill")
+    val ink by animateColorAsState(if (selected) colors.onPrimaryContainer else colors.onSurface, tween(160), label = "ink")
+    val bar by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "bar")
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+            .padding(horizontal = 8.dp, vertical = 1.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(fill)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .alpha(if (r.disabled) 0.5f else 1f)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ResultIcon(r)
+        Box(
+            Modifier
+                .padding(start = 4.dp)
+                .width(4.dp)
+                .height(28.dp * bar)
+                .clip(CircleShape)
+                .background(colors.primary),
+        )
+        Row(
+            Modifier.weight(1f).padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+        Box(Modifier.scale(1f + 0.06f * bar)) { ResultIcon(r) }
         Column(Modifier.weight(1f)) {
-            Text(r.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                r.title,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (selected) FontWeight.SemiBold else null),
+                color = ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             r.subtitle?.let {
                 Text(
                     it,
@@ -372,9 +475,26 @@ fun ResultRow(r: SearchResult, selected: Boolean, onClick: () -> Unit, onLongCli
         Text(
             r.source.label(),
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (selected) colors.onPrimaryContainer.copy(alpha = 0.8f) else colors.onSurfaceVariant,
             maxLines = 1,
         )
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = selected,
+            enter = fadeIn(tween(150)) + scaleIn(tween(150), initialScale = 0.6f),
+            exit = fadeOut(tween(100)),
+        ) {
+            Text(
+                "↵",
+                Modifier
+                    .padding(start = 8.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.primary)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                color = colors.onPrimary,
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            )
+        }
     }
 }
 

@@ -51,6 +51,23 @@ import dev.foldbar.core.setup.Mode
 import dev.foldbar.config.TextSize
 import dev.foldbar.core.search.Source
 import kotlin.math.roundToInt
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 
 /** The owner's settings. Every change is saved at once; the panel reads them the next time it opens. */
 class SettingsActivity : ComponentActivity() {
@@ -68,7 +85,12 @@ class SettingsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             FoldbarTheme(config) {
-                SettingsScreen(config, onBack = ::finish, onSetup = { startActivity(android.content.Intent(this, dev.foldbar.setup.SetupActivity::class.java)) }) {
+                SettingsScreen(
+                    config,
+                    version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty(),
+                    onSearch = { startActivity(android.content.Intent(this, SearchActivity::class.java)) },
+                    onSetup = { startActivity(android.content.Intent(this, dev.foldbar.setup.SetupActivity::class.java)) },
+                ) {
                     store.save(it)
                     config = store.load() // also switches the language shown
                 }
@@ -78,19 +100,22 @@ class SettingsActivity : ComponentActivity() {
 }
 
 @Composable
-fun SettingsScreen(config: Config, onBack: () -> Unit, onSetup: () -> Unit = {}, onChange: (Config) -> Unit) {
+fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetup: () -> Unit = {}, onChange: (Config) -> Unit) {
     var picking by remember { mutableStateOf<String?>(null) }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
+        // A soft brand-coloured glow behind the hero, reaching up under the status bar.
+        Box(
+            Modifier.fillMaxWidth().height(460.dp).background(
+                Brush.radialGradient(
+                    listOf(Indigo.copy(alpha = 0.28f), Purple.copy(alpha = 0.12f), Color.Transparent),
+                    center = Offset.Unspecified,
+                    radius = 900f,
+                ),
+            ),
+        )
         Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(bottom = 32.dp)) {
-                Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painterResource(R.drawable.ic_back),
-                        contentDescription = tr("Quay lại", "Back"),
-                        modifier = Modifier.clip(CircleShape).clickable(onClick = onBack).padding(12.dp).size(24.dp),
-                    )
-                    Text(tr("Cài đặt Foldbar", "Foldbar settings"), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
-                }
+                Hero(config.modeOverride, version, onSearch)
 
                 Section(tr("Cách mở", "How it opens")) {
                     ValueRow(
@@ -173,6 +198,89 @@ fun SettingsScreen(config: Config, onBack: () -> Unit, onSetup: () -> Unit = {},
         "size" -> ChoiceDialog(tr("Kích thước phông chữ", "Font size"), TextSize.entries, config.textSize, { it.label }, { picking = null }) {
             onChange(config.copy(textSize = it))
         }
+    }
+}
+
+private val Indigo = Color(0xFF4F46E5)
+private val Purple = Color(0xFF9333EA)
+
+/** The top of the app's main screen: the logo, the name, how Foldbar opens, and a way into search. */
+@Composable
+private fun Hero(mode: Mode?, version: String, onSearch: () -> Unit) {
+    // The logo breathes gently, a small sign of life on an otherwise still page.
+    val breath by rememberInfiniteTransition(label = "logo").animateFloat(
+        initialValue = 1f,
+        targetValue = 1.04f,
+        animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "breath",
+    )
+    Column(Modifier.fillMaxWidth().padding(top = 48.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.size(180.dp).scale(breath).background(
+                    Brush.radialGradient(listOf(Purple.copy(alpha = 0.35f), Color.Transparent)),
+                    CircleShape,
+                ),
+            )
+            AppLogo(Modifier.size(112.dp).scale(breath))
+        }
+        Text(
+            "Foldbar",
+            Modifier.padding(top = 12.dp),
+            style = MaterialTheme.typography.displaySmall.copy(
+                brush = Brush.linearGradient(listOf(Indigo, Purple)),
+                fontWeight = FontWeight.SemiBold,
+            ),
+        )
+        Text(
+            tr("Tìm mọi thứ trên máy, chỉ một cú vuốt", "Everything on your phone, one swipe away"),
+            Modifier.padding(top = 4.dp, start = 32.dp, end = 32.dp),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        // How Foldbar opens on this phone, as a small status chip.
+        Row(
+            Modifier.padding(top = 16.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceBright).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(8.dp).background(if (mode != null) Color(0xFF22C55E) else Color(0xFFF59E0B), CircleShape))
+            Text(
+                when (mode) {
+                    Mode.ROOT -> tr("Vuốt xuống ở Màn hình chờ", "Swipe down on the Home screen")
+                    Mode.NO_ROOT -> "One Hand Operation+"
+                    null -> tr("Chưa thiết lập", "Not set up")
+                },
+                Modifier.padding(start = 8.dp),
+                style = MaterialTheme.typography.labelLarge,
+            )
+            Text(" · v$version", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Row(
+            Modifier
+                .padding(top = 24.dp)
+                .clip(CircleShape)
+                .background(Brush.horizontalGradient(listOf(Indigo, Purple)))
+                .clickable(onClick = onSearch)
+                .padding(horizontal = 28.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(painterResource(R.drawable.ic_tile), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            Text(tr("Mở tìm kiếm", "Open search"), Modifier.padding(start = 10.dp), color = Color.White, style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+/** The launcher icon, drawn the way the home screen shows it: the middle two thirds of its layers. */
+@Composable
+private fun AppLogo(modifier: Modifier) {
+    BoxWithConstraints(
+        modifier.shadow(16.dp, RoundedCornerShape(30), ambientColor = Purple, spotColor = Purple).clip(RoundedCornerShape(30)),
+        contentAlignment = Alignment.Center,
+    ) {
+        val full = maxWidth * (108f / 72f)
+        Image(painterResource(R.drawable.ic_launcher_background), null, Modifier.requiredSize(full))
+        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(full))
     }
 }
 
