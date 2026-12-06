@@ -36,6 +36,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -96,8 +98,9 @@ class SetupActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             val scope = rememberCoroutineScope()
-            LaunchedEffect(Unit) { refresh() }
-            FoldbarTheme(store.load()) {
+            // onResume does the first refresh; the theme's settings are read once, not on every recomposition
+            val theme = remember { store.load() }
+            FoldbarTheme(theme) {
                 SetupScreen(
                     state,
                     onMode = { mode ->
@@ -120,8 +123,9 @@ class SetupActivity : ComponentActivity() {
         refreshSoon()
     }
 
+    // Tied to this screen: leaving it while su is still answering drops the work instead of keeping the screen alive.
     private fun refreshSoon() {
-        Graph.get(this).scope.launch { refresh() }
+        lifecycleScope.launch { refresh() }
     }
 
     private suspend fun refresh() {

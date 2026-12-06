@@ -8,6 +8,7 @@ import android.provider.Settings
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CameraCharacteristics
 import android.os.Handler
 import android.os.Looper
 import android.provider.AlarmClock
@@ -129,6 +130,8 @@ class SearchActivity : ComponentActivity() {
     /** Opened again while still alive: a fresh launch starts empty. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        // Settings changed since this panel was built (font, sources, keys): build it again.
+        if (ConfigStore(this).load() != config) return recreate()
         vm.onQuery("")
     }
 
@@ -188,11 +191,13 @@ class SearchActivity : ComponentActivity() {
     private fun useSamsungReminder() = Graph.get(this).rootKnown && SamsungReminder.installed(this)
 
     private fun remind(text: String, at: LocalDateTime) {
-        if (!useSamsungReminder()) return addReminder(text, at)
+        val graph = Graph.get(this)
+        // Root not confirmed yet (the panel just opened) still waits for the answer when Samsung Reminder is there.
+        if (!SamsungReminder.installed(this) || (!graph.rootKnown && !graph.rootMayExist(this))) return addReminder(text, at)
         val app = applicationContext
         // the panel closes at once; if Samsung Reminder refuses, Foldbar keeps the reminder instead
-        Graph.get(this).scope.launch {
-            if (!SamsungReminder.create(app, text, at)) {
+        graph.scope.launch {
+            if (!(graph.rootAvailable() && SamsungReminder.create(app, text, at))) {
                 val r = Reminders.store(app).add(text, at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
                 Reminders.scheduler(app).schedule(r)
             }
@@ -210,12 +215,23 @@ class SearchActivity : ComponentActivity() {
     /** Flips the torch: asks the camera service for its current state, then sets the opposite. */
     private fun toggleTorch(): Boolean = try {
         val cameras = applicationContext.getSystemService(CameraManager::class.java)
-        cameras.registerTorchCallback(object : CameraManager.TorchCallback() {
+        // the back camera's flash; Android reports a torch's state only to a registered callback
+        val id = cameras.cameraIdList.first { id ->
+            val c = cameras.getCameraCharacteristics(id)
+            c.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true &&
+                c.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
+        }
+        val main = Handler(Looper.getMainLooper())
+        val callback = object : CameraManager.TorchCallback() {
             override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+                if (cameraId != id) return
                 cameras.unregisterTorchCallback(this)
                 runCatching { cameras.setTorchMode(cameraId, !enabled) }
             }
-        }, Handler(Looper.getMainLooper()))
+        }
+        cameras.registerTorchCallback(callback, main)
+        // registration answers at once; if it never does (camera busy), don't keep the callback forever
+        main.postDelayed({ cameras.unregisterTorchCallback(callback) }, 1_000)
         true
     } catch (e: Exception) {
         vm.showMessage(tr("Không bật được đèn pin", "Couldn't switch the flashlight"))

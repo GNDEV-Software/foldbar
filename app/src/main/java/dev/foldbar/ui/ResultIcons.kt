@@ -30,15 +30,20 @@ import kotlinx.coroutines.withContext
  */
 object ResultIcons {
     private const val SIZE_PX = 96
-    private val icons = LruCache<String, ImageBitmap>(300)
+    // 120 icons of 96×96 ARGB ≈ 4.4 MB: enough for a screenful of results several times over
+    private val icons = LruCache<String, ImageBitmap>(120)
+
+    /** Android is short of memory, or an app changed and its icon may have too. */
+    fun clear() = icons.evictAll()
     private val ownerOfSource = HashMap<Source, String?>()
 
     fun cached(result: SearchResult): ImageBitmap? = cachedPackage(result)?.let(icons::get)
 
     suspend fun load(context: Context, result: SearchResult): ImageBitmap? = withContext(Dispatchers.IO) {
-        val pkg = packageFor(context.applicationContext, result) ?: return@withContext null
+        val app = context.applicationContext
+        val pkg = packageFor(app, result) ?: return@withContext null
         icons.get(pkg) ?: runCatching {
-            val drawable = context.packageManager.getApplicationIcon(pkg)
+            val drawable = app.packageManager.getApplicationIcon(pkg)
             val bitmap = Bitmap.createBitmap(SIZE_PX, SIZE_PX, Bitmap.Config.ARGB_8888)
             drawable.setBounds(0, 0, SIZE_PX, SIZE_PX)
             drawable.draw(Canvas(bitmap))

@@ -10,6 +10,9 @@ import dev.foldbar.core.search.Target
 import dev.foldbar.core.text.Normalizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import android.os.CancellationSignal
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 
 /** SMS conversations, matched on message text, number, or the sender's contact name. */
 class MessageSource(context: Context, private val contacts: ContactSource) : SearchSource {
@@ -22,7 +25,12 @@ class MessageSource(context: Context, private val contacts: ContactSource) : Sea
 
     override suspend fun search(query: String): List<SearchResult> {
         val tails = contacts.numberTailsMatching(query)
-        val rows = withContext(Dispatchers.IO) { queryProvider(query, tails) }
+        val rows = withContext(Dispatchers.IO) {
+            // A newer keystroke cancels this search: stop SQLite too, not only the coroutine.
+            val signal = CancellationSignal()
+            val stop = coroutineContext.job.invokeOnCompletion { signal.cancel() }
+            try { queryProvider(query, tails, signal) { ensureActive() } } finally { stop.dispose() }
+        }
 
         // One result per conversation: rows arrive newest first, so the first per thread wins.
         return rows.distinctBy { it.threadId }.take(MAX_RESULTS).map { row ->
@@ -41,7 +49,7 @@ class MessageSource(context: Context, private val contacts: ContactSource) : Sea
 
     private data class Row(val threadId: Long, val address: String, val body: String)
 
-    private fun queryProvider(query: String, tails: List<String>): List<Row> {
+    private fun queryProvider(query: String, tails: List<String>, signal: CancellationSignal, checkActive: () -> Unit): List<Row> {
         val like = SqlLike.pattern(query)
         val selection = StringBuilder("(${Telephony.Sms.BODY} LIKE ? ESCAPE '\\' OR ${Telephony.Sms.ADDRESS} LIKE ? ESCAPE '\\'")
         val args = mutableListOf(like, like)
@@ -56,10 +64,12 @@ class MessageSource(context: Context, private val contacts: ContactSource) : Sea
         app.contentResolver.query(
             Telephony.Sms.CONTENT_URI, cols, selection.toString(), args.toTypedArray(),
             "${Telephony.Sms.DATE} DESC",
+            signal,
         )?.use { c ->
             // The LIKE pattern over-matches, so walk newest-first until enough real hits are found.
             var scanned = 0
             while (c.moveToNext() && out.size < MAX_HITS && scanned++ < SCAN_CAP) {
+                checkActive()
                 val address = c.getString(1) ?: continue
                 val body = c.getString(2).orEmpty()
                 val senderHit = SqlLike.matches(query, address) || tails.any { ContactSource.digitsOf(address).endsWith(it) }

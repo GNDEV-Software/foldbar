@@ -49,6 +49,10 @@ object Graph {
         /** The last answer of [rootAvailable], without asking again. */
         val rootKnown: Boolean get() = root
 
+        /** A root manager is installed, so asking for root is worth the wait. */
+        fun rootMayExist(context: Context): Boolean =
+            dev.foldbar.setup.SetupActivity.ROOT_MANAGERS.any { dev.foldbar.remind.isInstalled(context, it) }
+
         /** Asked each time until it succeeds, so granting root later needs no restart. */
         suspend fun rootAvailable(): Boolean = root || RootShell.available().also { root = it }
     }

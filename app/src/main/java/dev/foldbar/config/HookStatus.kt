@@ -9,7 +9,9 @@ object HookStatus {
     private const val PREFS = "hook_status"
     private const val SEEN_AT = "seen_at"
 
+    /** Written once per boot: the hook asks on every swipe, and only the first time matters. */
     fun markSeen(context: Context) {
+        if (seenSinceBoot(context)) return
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(SEEN_AT, System.currentTimeMillis()).apply()
     }
 

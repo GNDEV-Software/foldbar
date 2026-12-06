@@ -13,6 +13,8 @@ import dev.foldbar.core.search.Target
 import dev.foldbar.core.text.Normalizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Contacts by name (diacritics ignored) or by part of a phone number. */
 class ContactSource(context: Context) : SearchSource {
@@ -32,7 +34,9 @@ class ContactSource(context: Context) : SearchSource {
         val q = Normalizer.normalize(query)
         val digits = digitsOf(query)
         val numberQuery = digits.length >= 2 && query.all { it.isDigit() || it in "+ -()." }
-        return entries().mapNotNull { e ->
+        val all = entries()
+        // matching every contact is CPU work; keep it off the main thread
+        return withContext(Dispatchers.Default) { all.mapNotNull { e ->
             val score = if (numberQuery) {
                 e.numbers.firstOrNull { it.contains(digits) }?.let { NUMBER_SCORE + digits.length }
             } else {
@@ -46,7 +50,7 @@ class ContactSource(context: Context) : SearchSource {
                 score = score,
                 target = Target.Contact(e.lookupUri),
             )
-        }.sortedByDescending { it.score }.take(MAX_RESULTS)
+        }.sortedByDescending { it.score }.take(MAX_RESULTS) }
     }
 
     /** Display name for a phone number, or null. Returns null when contacts are not readable. */
@@ -54,7 +58,8 @@ class ContactSource(context: Context) : SearchSource {
         if (missingPermission() != null) return null
         val tail = digitsOf(number).takeLast(TAIL)
         if (tail.length < 6) return null
-        return entries().firstOrNull { e -> e.numbers.any { it.endsWith(tail) } }?.name
+        entries()
+        return byTail[tail]
     }
 
     /** Number tails of contacts whose name matches, for finding their conversations. */
@@ -66,7 +71,19 @@ class ContactSource(context: Context) : SearchSource {
             .flatMap { e -> e.numbers.map { it.takeLast(TAIL) } }.filter { it.length >= 6 }
     }
 
-    private suspend fun entries(): List<Entry> = index ?: withContext(Dispatchers.IO) { load().also { index = it } }
+    /** Name by the last [TAIL] digits of each number, for naming SMS senders without a scan per row. */
+    @Volatile private var byTail: Map<String, String> = emptyMap()
+    private val loading = Mutex()
+
+    // Contact and message search start together on the second letter; the lock makes them share one load.
+    private suspend fun entries(): List<Entry> = index ?: loading.withLock {
+        index ?: withContext(Dispatchers.IO) {
+            load().also { list ->
+                byTail = buildMap { for (e in list) for (n in e.numbers) if (n.length >= 6) putIfAbsent(n.takeLast(TAIL), e.name) }
+                index = list
+            }
+        }
+    }
 
     private fun load(): List<Entry> {
         val resolver = app.contentResolver

@@ -132,9 +132,11 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                     ) { onChange(config.copy(swipeEnabled = it)) }
                     RowDivider()
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                        // dragging only moves the thumb; the setting is saved once, when the finger lifts
+                        var distance by remember(config.swipeDistanceDp) { mutableStateOf(config.swipeDistanceDp) }
                         Row {
                             Text(tr("Khoảng cách vuốt", "Swipe distance"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                            Text("${config.swipeDistanceDp} dp", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                            Text("$distance dp", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
                         }
                         Text(
                             tr("Quãng đường tối thiểu cần vuốt để mở Foldbar", "How far you need to swipe before Foldbar opens"),
@@ -142,8 +144,9 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Slider(
-                            value = config.swipeDistanceDp.toFloat(),
-                            onValueChange = { onChange(config.copy(swipeDistanceDp = (it / 10).roundToInt() * 10)) },
+                            value = distance.toFloat(),
+                            onValueChange = { distance = (it / 10).roundToInt() * 10 },
+                            onValueChangeFinished = { onChange(config.copy(swipeDistanceDp = distance)) },
                             valueRange = Config.MIN_SWIPE_DP.toFloat()..Config.MAX_SWIPE_DP.toFloat(),
                             enabled = config.swipeEnabled,
                         )

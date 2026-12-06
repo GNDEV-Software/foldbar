@@ -23,27 +23,33 @@ class UsageStore(context: Context) : UsageStoreApi {
     override fun count(key: String): Int = prefs.getInt(COUNT + key, 0)
 
     override fun bump(result: SearchResult) {
-        val recents = listOf(result) + readRecents().filter { it.key != result.key }
+        val updated = (listOf(result) + readRecents().filter { it.key != result.key }).take(MAX_RECENT)
+        recents = updated
         prefs.edit()
             .putInt(COUNT + result.key, count(result.key) + 1)
-            .putString(RECENT, json.encodeToString(listSerializer, recents.take(MAX_RECENT)))
+            .putString(RECENT, json.encodeToString(listSerializer, updated))
             .apply()
     }
 
     override fun recent(limit: Int): List<SearchResult> = readRecents().take(limit)
 
     override fun forget(key: String) {
+        val updated = readRecents().filter { it.key != key }
+        recents = updated
         prefs.edit()
             .remove(COUNT + key)
-            .putString(RECENT, json.encodeToString(listSerializer, readRecents().filter { it.key != key }))
+            .putString(RECENT, json.encodeToString(listSerializer, updated))
             .apply()
     }
 
-    private fun readRecents(): List<SearchResult> = try {
+    // decoded once and kept; every write goes through this store, so the copy stays current
+    @Volatile private var recents: List<SearchResult>? = null
+
+    private fun readRecents(): List<SearchResult> = recents ?: try {
         prefs.getString(RECENT, null)?.let { json.decodeFromString(listSerializer, it) } ?: emptyList()
     } catch (e: Exception) {
         emptyList()
-    }
+    }.also { recents = it }
 
     private companion object {
         const val COUNT = "count:"

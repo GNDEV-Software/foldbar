@@ -120,7 +120,8 @@ fun Source.label(): String = when (this) {
 @Composable
 fun FoldbarTheme(config: Config = Config(), content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val colors = if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val dark = isSystemInDarkTheme()
+    val colors = remember(dark) { if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context) }
     val typography = remember(config.font, config.textSize) { typographyFor(config.font, config.textSize) }
     MaterialTheme(colorScheme = colors, typography = typography, content = content)
 }
@@ -323,19 +324,21 @@ fun SearchScreen(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 }
-                // Under the field, a brand-coloured line sweeps out from the left while typing.
+                // Under the field, a line in the phone's own colours sweeps out from the left while typing.
+                // It is inset and rounded so it never runs into the panel's corners.
                 val sweep by animateFloatAsState(
                     if (state.query.isNotEmpty()) 1f else 0f,
                     tween(320, easing = FastOutSlowInEasing),
                     label = "sweep",
                 )
-                Box(Modifier.fillMaxWidth().height(2.dp)) {
-                    HorizontalDivider(Modifier.align(Alignment.Center))
+                Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(3.dp)) {
+                    HorizontalDivider(Modifier.align(Alignment.Center), color = MaterialTheme.colorScheme.outlineVariant)
                     Box(
                         Modifier
                             .fillMaxWidth(sweep)
-                            .height(2.dp)
-                            .background(Brush.horizontalGradient(listOf(Color(0xFF4F46E5), Color(0xFF9333EA), MaterialTheme.colorScheme.primary))),
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary))),
                     )
                 }
                 state.message?.let {
@@ -392,7 +395,25 @@ fun SearchScreen(
                 LaunchedEffect(state.selected, state.results.size) {
                     if (state.selected in state.results.indices) list.animateScrollToItem(state.selected)
                 }
-                LazyColumn(Modifier.fillMaxWidth(), state = list, contentPadding = PaddingValues(vertical = 6.dp)) {
+                // Nothing found: say so, after a moment, so slower sources get to answer before it shows.
+                val nothing = state.query.isNotBlank() && state.results.isEmpty() &&
+                    state.commandPreview == null && state.commandSuggestions.isEmpty() && !state.query.trimStart().startsWith("/")
+                var showNothing by remember { mutableStateOf(false) }
+                LaunchedEffect(nothing, state.query) {
+                    showNothing = false
+                    if (nothing) { delay(350); showNothing = true }
+                }
+                androidx.compose.animation.AnimatedVisibility(showNothing, enter = fadeIn(tween(200)), exit = fadeOut(tween(100))) {
+                    Text(
+                        tr("Không tìm thấy “${state.query.trim()}”", "Nothing found for “${state.query.trim()}”"),
+                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+                val hasRows = state.results.isNotEmpty() || state.permissionRows.isNotEmpty()
+                LazyColumn(Modifier.fillMaxWidth(), state = list, contentPadding = PaddingValues(vertical = if (hasRows) 6.dp else 0.dp)) {
                     itemsIndexed(state.results, key = { _, r -> r.key }) { index, r ->
                         ResultRow(
                             r,

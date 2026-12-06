@@ -22,7 +22,8 @@ class SettingSource(context: Context) : SearchSource {
 
     override fun missingPermission(): String? = null
 
-    override suspend fun search(query: String): List<SearchResult> = entries.mapNotNull { e ->
+    // the first call resolves every catalog page through the package manager, so none of it runs on the main thread
+    override suspend fun search(query: String): List<SearchResult> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { entries.mapNotNull { e ->
         SettingsCatalog.score(query, e)?.let { score ->
             SearchResult(
                 key = "setting:${e.id}",
@@ -34,5 +35,5 @@ class SettingSource(context: Context) : SearchSource {
                 target = e.target,
             )
         }
-    }
+    } }
 }

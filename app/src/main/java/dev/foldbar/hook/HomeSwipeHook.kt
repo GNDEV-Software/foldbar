@@ -54,8 +54,10 @@ class HomeSwipeHook : IXposedHookLoadPackage {
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> SwipeGate.Phase.END
             else -> SwipeGate.Phase.MOVE
         }
-        if (phase == SwipeGate.Phase.START) refreshSettings()
-        val density = currentApp().resources.displayMetrics.density
+        if (phase == SwipeGate.Phase.START) {
+            refreshSettings()
+            density = currentApp().resources.displayMetrics.density // once a gesture: it changes with the screen in use
+        }
         return when (gate.onEvent(phase, event.rawY, distanceDp * density, enabled)) {
             SwipeGate.Decision.PASS -> false
             SwipeGate.Decision.SWALLOW -> true
@@ -69,14 +71,19 @@ class HomeSwipeHook : IXposedHookLoadPackage {
      */
     private fun refreshSettings() {
         if (!refreshing.compareAndSet(false, true)) return
-        Thread {
+        // one thread for the life of One UI Home, not a new one per touch
+        reader.execute {
             try {
                 readSettings()
             } finally {
                 refreshing.set(false)
             }
-        }.start()
+        }
     }
+
+    private val reader = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "foldbar-settings").apply { isDaemon = true } }
+    @Volatile private var density = 1f
+    private var app: Application? = null
 
     private fun readSettings() {
         try {
@@ -92,8 +99,10 @@ class HomeSwipeHook : IXposedHookLoadPackage {
         }
     }
 
-    private fun currentApp(): Application =
+    // looked up by reflection once, then kept: it is One UI Home's own Application for the life of the process
+    private fun currentApp(): Application = app ?: (
         Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null) as Application
+    ).also { app = it }
 
     private fun open(): Boolean = try {
         currentApp().startActivity(

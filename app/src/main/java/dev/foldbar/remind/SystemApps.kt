@@ -24,15 +24,19 @@ object SamsungReminder {
      * the shell command line. False when anything goes wrong.
      */
     suspend fun create(context: Context, text: String, at: LocalDateTime): Boolean {
-        val file = File(context.cacheDir, "reminder-request.json")
-        file.writeText(SamsungReminderJson.createTask(text, at, ZoneId.systemDefault().id))
-        file.setReadable(true, false)
-        val result = RootShell.run(
-            "cmd app_function execute-app-function --package $PACKAGE --function '$CREATE' " +
-                "--parameters \"\$(cat '${file.absolutePath}')\" --timeout-duration 15",
-            timeoutMs = 20_000,
-        )
-        file.delete()
+        // one file per request, so two reminders saved close together never share it
+        val file = File.createTempFile("reminder-", ".json", context.cacheDir)
+        val result = try {
+            file.writeText(SamsungReminderJson.createTask(text, at, ZoneId.systemDefault().id))
+            file.setReadable(true, false)
+            RootShell.run(
+                "cmd app_function execute-app-function --package $PACKAGE --function '$CREATE' " +
+                    "--parameters \"\$(cat '${file.absolutePath}')\" --timeout-duration 15",
+                timeoutMs = 20_000,
+            )
+        } finally {
+            file.delete()
+        }
         val ok = result.ok && result.output.contains("androidAppfunctionsReturnValue")
         if (!ok) Log.w("Foldbar", "Samsung Reminder refused the reminder: ${result.output.take(300)}")
         return ok

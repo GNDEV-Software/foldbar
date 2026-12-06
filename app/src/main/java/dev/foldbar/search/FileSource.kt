@@ -13,6 +13,9 @@ import dev.foldbar.core.search.Source
 import dev.foldbar.core.search.Target
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import android.os.CancellationSignal
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 
 /** Files on shared storage, matched on file name through MediaStore. */
 class FileSource(context: Context) : SearchSource {
@@ -41,10 +44,14 @@ class FileSource(context: Context) : SearchSource {
             putInt(ContentResolver.QUERY_ARG_SORT_DIRECTION, ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
         }
         val out = ArrayList<SearchResult>()
-        app.contentResolver.query(files, cols, args, null)?.use { c ->
+        // A newer keystroke cancels this search: stop SQLite too, not only the coroutine.
+        val signal = CancellationSignal()
+        val stop = coroutineContext.job.invokeOnCompletion { signal.cancel() }
+        try { app.contentResolver.query(files, cols, args, signal)?.use { c ->
             // The LIKE pattern over-matches, so walk newest-first until enough real hits are found.
             var scanned = 0
             while (c.moveToNext() && out.size < MAX_RESULTS && scanned++ < SCAN_CAP) {
+                ensureActive()
                 val name = c.getString(1) ?: continue
                 if (!SqlLike.matches(query, name)) continue
                 val id = c.getLong(0)
@@ -57,6 +64,8 @@ class FileSource(context: Context) : SearchSource {
                     target = Target.FileItem(ContentUris.withAppendedId(files, id).toString(), c.getString(3)),
                 )
             }
+        } } finally {
+            stop.dispose()
         }
         out
     }

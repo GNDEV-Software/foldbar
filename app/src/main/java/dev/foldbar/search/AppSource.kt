@@ -14,6 +14,8 @@ import dev.foldbar.core.search.Target
 import dev.foldbar.core.text.Normalizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** Launcher activities of the current user, disabled apps included. */
 class AppSource(context: Context) : SearchSource {
@@ -49,6 +51,7 @@ class AppSource(context: Context) : SearchSource {
     /** Forget the index; the next search rebuilds it. */
     fun refresh() {
         index = null
+        dev.foldbar.ui.ResultIcons.clear() // an updated app may bring a new icon
     }
 
     /** Build the index ahead of the first keystroke. */
@@ -58,11 +61,17 @@ class AppSource(context: Context) : SearchSource {
 
     fun entry(packageName: String): Entry? = index?.firstOrNull { it.packageName == packageName }
 
-    suspend fun entries(): List<Entry> = index ?: withContext(Dispatchers.IO) { build().also { index = it } }
+    private val building = Mutex()
+
+    // warmUp and the first search can start at once; the lock lets them share one build
+    suspend fun entries(): List<Entry> = index ?: building.withLock {
+        index ?: withContext(Dispatchers.IO) { build().also { index = it } }
+    }
 
     override suspend fun search(query: String): List<SearchResult> {
         val q = Normalizer.normalize(query)
-        return entries().mapNotNull { e ->
+        val all = entries()
+        return withContext(Dispatchers.Default) { all.mapNotNull { e ->
             FuzzyMatcher.scoreNormalized(q, e.normalized)?.let { score ->
                 SearchResult(
                     key = "app:${e.packageName}",
@@ -74,7 +83,7 @@ class AppSource(context: Context) : SearchSource {
                     disabled = e.disabled,
                 )
             }
-        }
+        } }
     }
 
     private fun build(): List<Entry> {
