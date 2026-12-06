@@ -23,6 +23,8 @@ data class Config(
     val swipeDistanceDp: Int = 90,
     val font: FontChoice = FontChoice.ONE_UI,
     val textSize: TextSize = TextSize.MEDIUM,
+    /** Sliding along the keyboard's space bar moves the selection up and down. */
+    val spaceSwipeMoves: Boolean = true,
     /** Volume up/down move the selection while the panel is open. */
     val volumeKeysMove: Boolean = true,
     /** Sources left out of the search. Apps are always searched. */
@@ -34,6 +36,7 @@ data class Config(
         FONT to font.name,
         TEXT_SIZE to textSize.name,
         VOLUME_KEYS to volumeKeysMove.toString(),
+        SPACE_SWIPE to spaceSwipeMoves.toString(),
         HIDDEN_SOURCES to hiddenSources.joinToString(",") { it.name },
     )
 
@@ -45,6 +48,7 @@ data class Config(
         const val FONT = "font"
         const val TEXT_SIZE = "text_size"
         const val VOLUME_KEYS = "volume_keys_move"
+        const val SPACE_SWIPE = "space_swipe_moves"
         const val HIDDEN_SOURCES = "hidden_sources"
 
         fun fromMap(map: Map<String, String>): Config {
@@ -54,6 +58,7 @@ data class Config(
                 swipeDistanceDp = (map[SWIPE_DISTANCE_DP]?.toIntOrNull() ?: d.swipeDistanceDp).coerceIn(MIN_SWIPE_DP, MAX_SWIPE_DP),
                 font = FontChoice.entries.firstOrNull { it.name == map[FONT] } ?: d.font,
                 textSize = TextSize.entries.firstOrNull { it.name == map[TEXT_SIZE] } ?: d.textSize,
+                spaceSwipeMoves = map[SPACE_SWIPE]?.toBooleanStrictOrNull() ?: d.spaceSwipeMoves,
                 volumeKeysMove = map[VOLUME_KEYS]?.toBooleanStrictOrNull() ?: d.volumeKeysMove,
                 hiddenSources = map[HIDDEN_SOURCES].orEmpty().split(',')
                     .mapNotNull { name -> Source.entries.firstOrNull { it.name == name } }

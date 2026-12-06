@@ -72,6 +72,7 @@ class SearchActivity : ComponentActivity() {
                     onGrant = ::grant,
                     onMove = vm::onMove,
                     onSettings = ::openSettings,
+                    cursorMoves = config.spaceSwipeMoves,
                     closeWhenKeyboardHides = actions.sheet == null && actions.confirm == null && !askingPermission,
                     onDeleteReminder = ::deleteReminder,
                     extraRows = { UndoRow(actions) },

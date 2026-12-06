@@ -70,6 +70,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import dev.foldbar.config.Config
+import dev.foldbar.core.text.CursorPad
 import dev.foldbar.config.FontChoice
 import dev.foldbar.config.TextSize
 import dev.foldbar.command.Command
@@ -145,6 +146,8 @@ fun SearchScreen(
     onDeleteReminder: (Reminder) -> Unit = {},
     onMove: (Int) -> Unit = {},
     onSettings: () -> Unit = {},
+    /** Sliding along the keyboard's space bar moves the selection instead of the text cursor. */
+    cursorMoves: Boolean = true,
     /** False while a sheet, dialog or permission prompt of ours has taken the keyboard away. */
     closeWhenKeyboardHides: Boolean = true,
     extraRows: @Composable () -> Unit = {},
@@ -164,8 +167,9 @@ fun SearchScreen(
         }
     }
     // TextFieldValue rather than a String, so text set from outside (a tapped command) puts the cursor at its end.
-    var field by remember { mutableStateOf(TextFieldValue(state.query)) }
-    if (field.text != state.query) field = TextFieldValue(state.query, TextRange(state.query.length))
+    val shown = if (cursorMoves) CursorPad.wrap(state.query) else state.query
+    var field by remember { mutableStateOf(TextFieldValue(shown, TextRange(state.query.length))) }
+    if (field.text != shown) field = TextFieldValue(shown, TextRange(state.query.length))
 
     Box(
         Modifier
@@ -201,19 +205,22 @@ fun SearchScreen(
                     BasicTextField(
                         value = field,
                         onValueChange = { new ->
-                            // The field tells the keyboard it has several lines, so a keyboard's cursor pad
-                            // sends up/down; a line break can therefore arrive as text. One typed at the
-                            // cursor means "go", any other (pasted text) becomes a space.
-                            val typedBreak = new.text.length == field.text.length + 1 && new.text.count { it == '\n' } == 1
-                            val clean = if ('\n' in new.text) {
-                                val text = if (typedBreak) new.text.replace("\n", "") else new.text.replace('\n', ' ')
-                                TextFieldValue(text, TextRange(text.length))
-                            } else new
-                            field = clean
-                            if (clean.text != state.query) onQuery(clean.text)
-                            if (typedBreak) onSubmit()
+                            if (!cursorMoves) {
+                                field = new
+                                if (new.text != state.query) onQuery(new.text)
+                            } else if (!new.selection.collapsed) {
+                                field = new // a selection being dragged out: leave it alone
+                            } else {
+                                val change = CursorPad.read(state.query, new.text, new.selection.start)
+                                if (change.move != 0) onMove(change.move)
+                                val text = CursorPad.wrap(change.query)
+                                val cursor = TextRange(if (change.move != 0) change.query.length else minOf(new.selection.start, change.query.length))
+                                // keep the keyboard's own value (and its composing word) whenever the text is intact
+                                field = if (new.text == text) new.copy(selection = cursor) else TextFieldValue(text, cursor)
+                                if (change.query != state.query) onQuery(change.query)
+                            }
                         },
-                        maxLines = 1,
+                        singleLine = true,
                         textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),

@@ -93,6 +93,11 @@ fun SettingsScreen(config: Config, onBack: () -> Unit, onChange: (Config) -> Uni
                 )
             }
             SwitchRow(
+                "Rê phím cách để chọn dòng",
+                "Rê sang phải là xuống, sang trái là lên. Tắt thì rê phím cách dời con trỏ trong ô tìm như thường",
+                config.spaceSwipeMoves,
+            ) { onChange(config.copy(spaceSwipeMoves = it)) }
+            SwitchRow(
                 "Phím âm lượng chọn dòng lên/xuống",
                 "Khi ô tìm đang mở; tắt thì phím âm lượng chỉnh âm lượng như thường",
                 config.volumeKeysMove,

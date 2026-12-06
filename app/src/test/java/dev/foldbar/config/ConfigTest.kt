@@ -14,7 +14,7 @@ class ConfigTest {
     @Test fun `survives a round trip`() {
         val c = Config(
             swipeEnabled = false, swipeDistanceDp = 200, font = FontChoice.SERIF, textSize = TextSize.LARGE,
-            volumeKeysMove = false, hiddenSources = setOf(Source.FILE, Source.MESSAGE),
+            volumeKeysMove = false, spaceSwipeMoves = false, hiddenSources = setOf(Source.FILE, Source.MESSAGE),
         )
         assertEquals(c, Config.fromMap(c.toMap()))
     }
