@@ -61,6 +61,11 @@ class ConfigTest {
         assertEquals(100, Config.fromMap(mapOf("search_zoom" to "big")).searchZoom)
     }
 
+    @Test fun `disabled apps show until the owner hides them`() {
+        assertEquals(false, Config().hideDisabledApps)
+        assertEquals(true, Config.fromMap(Config(hideDisabledApps = true).toMap()).hideDisabledApps)
+    }
+
     @Test fun `apps can be switched off like any other connector`() {
         assertEquals(setOf(dev.foldbar.core.search.Source.APP), Config.fromMap(mapOf("hidden_sources" to "APP")).hiddenSources)
     }

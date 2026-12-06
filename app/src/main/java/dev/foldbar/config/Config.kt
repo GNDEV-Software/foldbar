@@ -62,6 +62,8 @@ data class Config(
     val blurPercent: Int = 30,
     /** Size of the whole search panel, in percent of normal. */
     val searchZoom: Int = 100,
+    /** Leave apps that are switched off (disabled) out of the results. */
+    val hideDisabledApps: Boolean = false,
 ) {
     /** The panel's opacity for [blurPercent]: 1 at 0 %, 0 at 100 %. */
     val panelAlpha: Float get() = 1f - blurPercent / 100f
@@ -79,6 +81,7 @@ data class Config(
         MODE to (modeOverride?.name ?: ""),
         BLUR_PERCENT to blurPercent.toString(),
         SEARCH_ZOOM to searchZoom.toString(),
+        HIDE_DISABLED to hideDisabledApps.toString(),
     )
 
     companion object {
@@ -97,6 +100,7 @@ data class Config(
         const val BLUR_PERCENT = "blur_percent"
         const val MAX_BLUR_PERCENT = 100
         const val SEARCH_ZOOM = "search_zoom"
+        const val HIDE_DISABLED = "hide_disabled_apps"
         const val MIN_ZOOM = 50
         const val MAX_ZOOM = 130
 
@@ -117,6 +121,7 @@ data class Config(
                     .filter { it.searchable }.toSet(),
                 blurPercent = (map[BLUR_PERCENT]?.toIntOrNull() ?: d.blurPercent).coerceIn(0, MAX_BLUR_PERCENT),
                 searchZoom = (map[SEARCH_ZOOM]?.toIntOrNull() ?: d.searchZoom).coerceIn(MIN_ZOOM, MAX_ZOOM),
+                hideDisabledApps = map[HIDE_DISABLED]?.toBooleanStrictOrNull() ?: d.hideDisabledApps,
             )
         }
     }

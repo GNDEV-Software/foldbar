@@ -34,6 +34,9 @@ class AppSource(context: Context) : SearchSource {
 
     @Volatile private var index: List<Entry>? = null
 
+    /** Leave disabled apps out of the results (the owner's setting). */
+    @Volatile var hideDisabled = false
+
     init {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
@@ -71,7 +74,9 @@ class AppSource(context: Context) : SearchSource {
     override suspend fun search(query: String): List<SearchResult> {
         val q = Normalizer.normalize(query)
         val all = entries()
+        val hide = hideDisabled
         return withContext(Dispatchers.Default) { all.mapNotNull { e ->
+            if (hide && e.disabled) return@mapNotNull null
             FuzzyMatcher.scoreNormalized(q, e.normalized)?.let { score ->
                 SearchResult(
                     key = "app:${e.packageName}",

@@ -247,6 +247,14 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                         SwitchRow(source.label(), null, source !in config.hiddenSources) { on ->
                             onChange(config.copy(hiddenSources = if (on) config.hiddenSources - source else config.hiddenSources + source))
                         }
+                        if (source == Source.APP && Source.APP !in config.hiddenSources) {
+                            RowDivider()
+                            SwitchRow(
+                                tr("Ẩn ứng dụng đã tắt", "Hide disabled apps"),
+                                tr("Không hiện các ứng dụng đang bị tắt trong kết quả", "Leave apps that are switched off out of the results"),
+                                config.hideDisabledApps,
+                            ) { onChange(config.copy(hideDisabledApps = it)) }
+                        }
                     }
                 }
             }

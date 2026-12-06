@@ -76,6 +76,7 @@ class SearchActivity : ComponentActivity() {
             return
         }
         graph.scope.launch { graph.rootAvailable() } // learn early whether root can reach Samsung Reminder
+        graph.apps.hideDisabled = config.hideDisabledApps
         watchFold()
         if (config.blurPercent > 0) {
             // Only the panel is blurred, never the whole screen: a bare view sits right under the
