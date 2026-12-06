@@ -24,8 +24,9 @@ import dev.foldbar.remind.SamsungReminder
 import dev.foldbar.remind.storeIntent
 import kotlinx.coroutines.launch
 import android.view.KeyEvent
-import android.view.WindowManager
-import dev.foldbar.config.PanelStyle
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import dev.foldbar.config.Config
 import dev.foldbar.config.ConfigStore
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,24 +68,21 @@ class SearchActivity : ComponentActivity() {
         val graph = Graph.get(this)
         config = ConfigStore(this).load()
         if (!config.setupDone) {
-            startActivity(Intent(this, SetupActivity::class.java))
+            startActivity(Intent(this, SetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finish()
             return
         }
         graph.scope.launch { graph.rootAvailable() } // learn early whether root can reach Samsung Reminder
-        if (config.panelStyle == PanelStyle.BLUR) {
-            if (!windowManager.isCrossWindowBlurEnabled) {
-                // Samsung phones switch Android's blur off and offer their own; it blurs whatever
-                // lies behind the window's root view, which covers the whole screen.
-                window.decorView.post { blurOn = SamsungBlur.apply(window.decorView, SAMSUNG_BLUR_RADIUS, 0) }
-            } else {
-                // Blur what is behind the panel. Android turns cross-window blur off at times (battery
-                // saver, some power modes); the listener answers at once and on every change, and the
-                // panel goes opaque whenever blur is off.
-                window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                window.attributes = window.attributes.apply { blurBehindRadius = BLUR_RADIUS }
-                windowManager.addCrossWindowBlurEnabledListener(mainExecutor, blurListener)
-                androidBlur = true
+        if (config.blurPercent > 0) {
+            // Only the panel is blurred, never the whole screen: a bare view sits right under the
+            // panel, kept to its size and corners, and One UI blurs whatever lies behind that view.
+            window.decorView.post {
+                val content = findViewById<ViewGroup>(android.R.id.content)
+                val view = View(this)
+                content.addView(view, 0, FrameLayout.LayoutParams(0, 0))
+                val corner = PANEL_CORNER_DP * resources.displayMetrics.density
+                blurOn = SamsungBlur.apply(view, SAMSUNG_BLUR_RADIUS, 0, corner)
+                if (blurOn) blurView = view else content.removeView(view)
             }
         }
         vm = SearchViewModel(
@@ -136,6 +134,8 @@ class SearchActivity : ComponentActivity() {
                     onSettings = ::openSettings,
                     cursorMoves = config.spaceSwipeMoves,
                     blur = blurOn,
+                    panelAlpha = config.panelAlpha,
+                    onPanelBounds = ::placeBlur,
                     closeWhenKeyboardHides = actions.sheet == null && actions.confirm == null && !askingPermission,
                     onDeleteReminder = ::deleteReminder,
                     extraRows = { UndoRow(actions) },
@@ -166,16 +166,30 @@ class SearchActivity : ComponentActivity() {
     }
 
     private fun openSettings() {
-        startActivity(Intent(this, SettingsActivity::class.java))
+        startActivity(Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         close()
     }
 
     private var blurOn by mutableStateOf(false)
-    private val blurListener = java.util.function.Consumer<Boolean> { blurOn = it }
-    private var androidBlur = false
+    private var blurView: View? = null
+
+    /** Keeps the blur view exactly under the panel as it animates in and grows with the results. */
+    private fun placeBlur(bounds: androidx.compose.ui.geometry.Rect) {
+        val view = blurView ?: return
+        val lp = view.layoutParams as FrameLayout.LayoutParams
+        val w = bounds.width.toInt()
+        val h = bounds.height.toInt()
+        val x = bounds.left.toInt()
+        val y = bounds.top.toInt()
+        if (lp.width == w && lp.height == h && lp.leftMargin == x && lp.topMargin == y) return
+        lp.width = w
+        lp.height = h
+        lp.leftMargin = x
+        lp.topMargin = y
+        view.layoutParams = lp
+    }
 
     override fun onDestroy() {
-        if (androidBlur) windowManager.removeCrossWindowBlurEnabledListener(blurListener)
         if (::vm.isInitialized) vm.cancel()
         super.onDestroy()
     }
@@ -279,7 +293,8 @@ class SearchActivity : ComponentActivity() {
 
     private companion object {
         /** In pixels; strong enough that the screen behind reads as colour, not content. */
-        const val BLUR_RADIUS = 90
+        /** The panel's corner radius, which the blur under it follows. */
+        const val PANEL_CORNER_DP = 32f
         /** One UI's blur radius runs on its own scale. */
         const val SAMSUNG_BLUR_RADIUS = 160
     }

@@ -25,7 +25,9 @@ class LaunchActivity : Activity() {
             LaunchTarget.SETTINGS -> SettingsActivity::class.java
             LaunchTarget.SEARCH -> SearchActivity::class.java
         }
-        startActivity(Intent(this, target))
+        // Settings and setup get their own task. Left in this one (shared with the search panel), they
+        // would sit under the panel the next time it opens and show through it.
+        startActivity(Intent(this, target).let { if (target == SearchActivity::class.java) it else it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) })
         finish()
         overrideActivityTransition(OVERRIDE_TRANSITION_OPEN, 0, 0)
     }

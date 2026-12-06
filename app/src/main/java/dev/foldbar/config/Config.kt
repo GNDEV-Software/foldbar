@@ -37,16 +37,6 @@ enum class Language(private val vi: String, private val en: String) {
     }
 }
 
-/** How the search panel sits over what is behind it. */
-enum class PanelStyle(private val vi: String, private val en: String) {
-    /** The screen behind is blurred and the panel lets a little of it through. */
-    BLUR("Mờ", "Blur"),
-    /** A solid panel over a dimmed screen. */
-    OPAQUE("Đặc", "Opaque");
-
-    val label get() = tr(vi, en)
-}
-
 /** Everything the owner can change on the settings screen. */
 data class Config(
     val swipeEnabled: Boolean = true,
@@ -65,8 +55,15 @@ data class Config(
     val modeOverride: Mode? = null,
     /** Sources left out of the search. Apps are always searched. */
     val hiddenSources: Set<Source> = emptySet(),
-    val panelStyle: PanelStyle = PanelStyle.BLUR,
+    /**
+     * How see-through the search panel is over the blurred screen behind it:
+     * 0 is a solid panel, 100 leaves only the blur.
+     */
+    val blurPercent: Int = 30,
 ) {
+    /** The panel's opacity for [blurPercent]: 1 at 0 %, 0 at 100 %. */
+    val panelAlpha: Float get() = 1f - blurPercent / 100f
+
     fun toMap(): Map<String, String> = mapOf(
         SWIPE_ENABLED to swipeEnabled.toString(),
         SWIPE_DISTANCE_DP to swipeDistanceDp.toString(),
@@ -78,7 +75,7 @@ data class Config(
         HIDDEN_SOURCES to hiddenSources.joinToString(",") { it.name },
         SETUP_DONE to setupDone.toString(),
         MODE to (modeOverride?.name ?: ""),
-        PANEL_STYLE to panelStyle.name,
+        BLUR_PERCENT to blurPercent.toString(),
     )
 
     companion object {
@@ -94,7 +91,8 @@ data class Config(
         const val SETUP_DONE = "setup_done"
         const val MODE = "mode"
         const val HIDDEN_SOURCES = "hidden_sources"
-        const val PANEL_STYLE = "panel_style"
+        const val BLUR_PERCENT = "blur_percent"
+        const val MAX_BLUR_PERCENT = 100
 
         fun fromMap(map: Map<String, String>): Config {
             val d = Config()
@@ -111,7 +109,7 @@ data class Config(
                 hiddenSources = map[HIDDEN_SOURCES].orEmpty().split(',')
                     .mapNotNull { name -> Source.entries.firstOrNull { it.name == name } }
                     .filter { it != Source.APP }.toSet(),
-                panelStyle = PanelStyle.entries.firstOrNull { it.name == map[PANEL_STYLE] } ?: d.panelStyle,
+                blurPercent = (map[BLUR_PERCENT]?.toIntOrNull() ?: d.blurPercent).coerceIn(0, MAX_BLUR_PERCENT),
             )
         }
     }

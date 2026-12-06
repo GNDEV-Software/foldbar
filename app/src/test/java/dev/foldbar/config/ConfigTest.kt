@@ -39,10 +39,18 @@ class ConfigTest {
         assertEquals(c, Config.fromMap(c.toMap()))
     }
 
-    @Test fun `the search panel is blurred unless the owner picks opaque`() {
-        assertEquals(PanelStyle.BLUR, Config().panelStyle)
-        assertEquals(PanelStyle.OPAQUE, Config.fromMap(Config(panelStyle = PanelStyle.OPAQUE).toMap()).panelStyle)
-        assertEquals(PanelStyle.BLUR, Config.fromMap(mapOf("panel_style" to "GLASS")).panelStyle)
+    @Test fun `the panel blur percentage is kept between 0 and 100`() {
+        assertEquals(30, Config().blurPercent)
+        assertEquals(75, Config.fromMap(Config(blurPercent = 75).toMap()).blurPercent)
+        assertEquals(100, Config.fromMap(mapOf("blur_percent" to "250")).blurPercent)
+        assertEquals(0, Config.fromMap(mapOf("blur_percent" to "-5")).blurPercent)
+        assertEquals(30, Config.fromMap(mapOf("blur_percent" to "lots")).blurPercent)
+    }
+
+    @Test fun `0 percent is a fully opaque panel and 100 percent a fully transparent one`() {
+        assertEquals(1f, Config(blurPercent = 0).panelAlpha)
+        assertEquals(0f, Config(blurPercent = 100).panelAlpha)
+        assertEquals(0.75f, Config(blurPercent = 25).panelAlpha)
     }
 
     @Test fun `apps can never be hidden`() {

@@ -10,13 +10,14 @@ import android.view.View
  * every failure means "no blur here" and the panel stays opaque.
  */
 object SamsungBlur {
-    fun apply(view: View, radius: Int, backgroundColor: Int): Boolean = try {
+    fun apply(view: View, radius: Int, backgroundColor: Int, cornerRadius: Float = 0f): Boolean = try {
         val info = Class.forName("android.view.SemBlurInfo")
         val builderClass = Class.forName("android.view.SemBlurInfo\$Builder")
         val mode = info.getField("BLUR_MODE_WINDOW").getInt(null)
         val builder = builderClass.getConstructor(Int::class.javaPrimitiveType).newInstance(mode)
         builderClass.getMethod("setRadius", Int::class.javaPrimitiveType).invoke(builder, radius)
         builderClass.getMethod("setBackgroundColor", Int::class.javaPrimitiveType).invoke(builder, backgroundColor)
+        builderClass.getMethod("setBackgroundCornerRadius", Float::class.javaPrimitiveType).invoke(builder, cornerRadius)
         val blur = builderClass.getMethod("build").invoke(builder)
         View::class.java.getMethod("semSetBlurInfo", info).invoke(view, blur)
         true

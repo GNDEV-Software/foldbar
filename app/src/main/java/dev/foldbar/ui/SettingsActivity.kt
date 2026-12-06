@@ -55,14 +55,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
-import dev.foldbar.config.PanelStyle
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -191,24 +187,30 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                     RowDivider()
                     ValueRow(tr("Kích thước phông chữ", "Font size"), config.textSize.label) { picking = "size" }
                     RowDivider()
+                    // dragging only moves the thumb; the setting is saved once, when the finger lifts
+                    var blur by remember(config.blurPercent) { mutableStateOf(config.blurPercent) }
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-                        Text(tr("Nền bảng tìm kiếm", "Search panel background"), style = MaterialTheme.typography.bodyLarge)
+                        Row {
+                            Text(tr("Độ mờ bảng tìm kiếm", "Search panel blur"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text("$blur %", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                        }
                         Text(
                             tr(
-                                "Mờ: làm mờ màn hình phía sau. Khi máy tắt hiệu ứng mờ (như lúc tiết kiệm pin), bảng tự chuyển sang đặc.",
-                                "Blur: the screen behind is blurred. When the phone turns blur off (in power saving, say), the panel goes opaque.",
+                                "Ô tìm kiếm và kết quả làm mờ phần màn hình ngay sau chúng. 0 % là nền đặc, 100 % chỉ còn lớp mờ.",
+                                "The search box and results blur the part of the screen right behind them. 0 % is solid, 100 % leaves only the blur.",
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 12.dp)) {
-                            PanelStyle.entries.forEachIndexed { i, style ->
-                                SegmentedButton(
-                                    selected = config.panelStyle == style,
-                                    onClick = { onChange(config.copy(panelStyle = style)) },
-                                    shape = SegmentedButtonDefaults.itemShape(i, PanelStyle.entries.size),
-                                ) { Text(style.label) }
-                            }
+                        Slider(
+                            value = blur.toFloat(),
+                            onValueChange = { blur = (it / 5).roundToInt() * 5 },
+                            onValueChangeFinished = { onChange(config.copy(blurPercent = blur)) },
+                            valueRange = 0f..Config.MAX_BLUR_PERCENT.toFloat(),
+                        )
+                        Row {
+                            Text(tr("Đặc", "Solid"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("Trong suốt", "Clear"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }

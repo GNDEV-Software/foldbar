@@ -109,6 +109,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 
 fun Source.label(): String = when (this) {
     Source.APP -> tr("Ứng dụng", "Apps")
@@ -185,8 +187,12 @@ fun SearchScreen(
     cursorMoves: Boolean = true,
     /** False while a sheet, dialog or permission prompt of ours has taken the keyboard away. */
     closeWhenKeyboardHides: Boolean = true,
-    /** The window blurs what is behind it: a lighter scrim and a see-through panel. */
+    /** The screen right behind the panel is blurred, so the panel may let it show through. */
     blur: Boolean = false,
+    /** The panel's opacity from the owner's blur setting: 1 solid, 0 nothing but the blur. */
+    panelAlpha: Float = 1f,
+    /** Where the panel is on screen, in window pixels, for the blur that sits under it. */
+    onPanelBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
     extraRows: @Composable () -> Unit = {},
 ) {
     val focus = remember { FocusRequester() }
@@ -217,10 +223,13 @@ fun SearchScreen(
         label = "enter",
     )
 
+    // Without blur behind it a see-through panel would be hard to read, so it stays nearly solid.
+    val fill = if (blur) panelAlpha else panelAlpha.coerceAtLeast(0.92f)
+
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = (if (blur) 0.18f else 0.45f) * enter.coerceIn(0f, 1f)))
+            .background(Color.Black.copy(alpha = (if (blur) 0.3f else 0.45f) * enter.coerceIn(0f, 1f)))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
             .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.ime))
             .padding(horizontal = 12.dp, vertical = 20.dp),
@@ -238,12 +247,13 @@ fun SearchScreen(
                     scaleY = s
                     transformOrigin = TransformOrigin(0.5f, 0f)
                 }
+                .onGloballyPositioned { onPanelBounds(it.boundsInWindow()) }
                 // results coming and going grow and shrink the panel instead of snapping it
                 .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow))
                 // swallow taps so only the scrim dismisses
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
             shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (blur) 0.78f else 1f),
+            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = fill),
             tonalElevation = if (blur) 0.dp else 6.dp,
             shadowElevation = if (blur) 0.dp else 8.dp,
         ) {
@@ -260,7 +270,7 @@ fun SearchScreen(
                         .padding(horizontal = 8.dp)
                         .fillMaxWidth()
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (blur) 0.85f else 1f))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = (fill + 0.15f).coerceAtMost(1f)))
                         .border(2.dp, outline, CircleShape),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
