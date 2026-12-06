@@ -454,7 +454,7 @@ fun SearchScreen(
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ResultRow(r: SearchResult, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
-    // The selected row is a filled pill with an accent bar and an Enter hint, so it reads at a glance.
+    // The selected row is a filled pill with bold text and an Enter hint, so it reads at a glance.
     val colors = MaterialTheme.colorScheme
     val fill by animateColorAsState(if (selected) colors.primaryContainer else Color.Transparent, tween(160), label = "fill")
     val ink by animateColorAsState(if (selected) colors.onPrimaryContainer else colors.onSurface, tween(160), label = "ink")
@@ -476,16 +476,8 @@ fun ResultRow(r: SearchResult, selected: Boolean, onClick: () -> Unit, onLongCli
             .padding(end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .padding(start = 4.dp)
-                .width(4.dp)
-                .height(28.dp * bar)
-                .clip(CircleShape)
-                .background(colors.primary),
-        )
         Row(
-            Modifier.weight(1f).padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+            Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
