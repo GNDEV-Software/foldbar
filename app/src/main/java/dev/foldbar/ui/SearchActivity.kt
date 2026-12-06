@@ -5,6 +5,9 @@ import android.Manifest
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.KeyEvent
+import dev.foldbar.config.Config
+import dev.foldbar.config.ConfigStore
 import androidx.activity.result.contract.ActivityResultContracts
 import dev.foldbar.core.search.Source
 import androidx.activity.ComponentActivity
@@ -29,6 +32,7 @@ import java.time.ZoneId
 
 class SearchActivity : ComponentActivity() {
     private lateinit var vm: SearchViewModel
+    private var config = Config()
     /** True while the notification permission dialog is up after a reminder was saved; closing waits for it. */
     private var closeAfterPermission = false
     private var askingPermission by mutableStateOf(false)
@@ -41,14 +45,15 @@ class SearchActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val graph = Graph.get(this)
+        config = ConfigStore(this).load()
         vm = SearchViewModel(
-            graph.sources, graph.usage, { Opener.open(this, it) },
+            graph.sources.filter { it.source !in config.hiddenSources }, graph.usage, { Opener.open(this, it) },
             commands = CommandRegistry(listOf(RemindCommand(::addReminder))),
             reminders = { Reminders.store(this).all() },
         )
 
         setContent {
-            FoldbarTheme {
+            FoldbarTheme(config) {
                 val state by vm.state.collectAsState()
                 LaunchedEffect(state.finished) { if (state.finished && !closeAfterPermission) close() }
                 val scope = rememberCoroutineScope()
@@ -66,6 +71,7 @@ class SearchActivity : ComponentActivity() {
                     onDismiss = ::close,
                     onGrant = ::grant,
                     onMove = vm::onMove,
+                    onSettings = ::openSettings,
                     closeWhenKeyboardHides = actions.sheet == null && actions.confirm == null && !askingPermission,
                     onDeleteReminder = ::deleteReminder,
                     extraRows = { UndoRow(actions) },
@@ -79,6 +85,23 @@ class SearchActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         vm.onQuery("")
+    }
+
+    /** Volume keys move the selection: reachable with a thumb while the keyboard is up. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val delta = when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_DOWN -> 1
+            KeyEvent.KEYCODE_VOLUME_UP -> -1
+            else -> 0
+        }
+        if (delta == 0 || !config.volumeKeysMove) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN) vm.onMove(delta)
+        return true
+    }
+
+    private fun openSettings() {
+        startActivity(Intent(this, SettingsActivity::class.java))
+        close()
     }
 
     override fun onDestroy() {

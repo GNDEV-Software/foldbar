@@ -62,6 +62,16 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.DeviceFontFamilyName
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import dev.foldbar.config.Config
+import dev.foldbar.config.FontChoice
+import dev.foldbar.config.TextSize
 import dev.foldbar.command.Command
 import dev.foldbar.command.RemindCommand
 import dev.foldbar.core.search.SearchResult
@@ -80,10 +90,46 @@ fun Source.label(): String = when (this) {
 }
 
 @Composable
-fun FoldbarTheme(content: @Composable () -> Unit) {
+fun FoldbarTheme(config: Config = Config(), content: @Composable () -> Unit) {
     val context = LocalContext.current
     val colors = if (isSystemInDarkTheme()) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    MaterialTheme(colorScheme = colors, content = content)
+    val typography = remember(config.font, config.textSize) { typographyFor(config.font, config.textSize) }
+    MaterialTheme(colorScheme = colors, typography = typography, content = content)
+}
+
+private fun familyFor(font: FontChoice): FontFamily = when (font) {
+    // Samsung's own UI font; apps get Roboto unless they ask for this family by name.
+    // On a device without it every weight falls through to the default font.
+    FontChoice.ONE_UI -> FontFamily(
+        listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
+            .map { Font(DeviceFontFamilyName("sec"), weight = it) },
+    )
+    FontChoice.ROBOTO -> FontFamily.SansSerif
+    FontChoice.SERIF -> FontFamily.Serif
+    FontChoice.MONO -> FontFamily.Monospace
+}
+
+private fun typographyFor(font: FontChoice, size: TextSize): Typography {
+    val family = familyFor(font)
+    fun TextStyle.fit(weight: FontWeight? = null) = copy(
+        fontFamily = family,
+        fontSize = fontSize * size.scale,
+        lineHeight = lineHeight * size.scale,
+        fontWeight = weight ?: fontWeight,
+        letterSpacing = 0.sp,
+    )
+    val base = Typography()
+    return Typography(
+        titleLarge = base.titleLarge.fit(FontWeight.SemiBold),
+        titleMedium = base.titleMedium.copy(fontSize = 19.sp, lineHeight = 26.sp).fit(FontWeight.Normal),
+        titleSmall = base.titleSmall.fit(),
+        bodyLarge = base.bodyLarge.fit(FontWeight.Medium),
+        bodyMedium = base.bodyMedium.fit(),
+        bodySmall = base.bodySmall.copy(fontSize = 13.sp).fit(),
+        labelLarge = base.labelLarge.fit(),
+        labelMedium = base.labelMedium.fit(),
+        labelSmall = base.labelSmall.fit(),
+    )
 }
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -98,6 +144,7 @@ fun SearchScreen(
     onGrant: (Source) -> Unit = {},
     onDeleteReminder: (Reminder) -> Unit = {},
     onMove: (Int) -> Unit = {},
+    onSettings: () -> Unit = {},
     /** False while a sheet, dialog or permission prompt of ours has taken the keyboard away. */
     closeWhenKeyboardHides: Boolean = true,
     extraRows: @Composable () -> Unit = {},
@@ -140,7 +187,8 @@ fun SearchScreen(
             tonalElevation = 6.dp,
         ) {
             Column {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).padding(start = 20.dp, top = 18.dp, bottom = 18.dp)) {
                     if (state.query.isEmpty()) {
                         Text(
                             "Tìm app, cài đặt, danh bạ, tin nhắn, file… hoặc gõ /",
@@ -152,11 +200,20 @@ fun SearchScreen(
                     }
                     BasicTextField(
                         value = field,
-                        onValueChange = {
-                            field = it
-                            if (it.text != state.query) onQuery(it.text)
+                        onValueChange = { new ->
+                            // The field tells the keyboard it has several lines, so a keyboard's cursor pad
+                            // sends up/down; a line break can therefore arrive as text. One typed at the
+                            // cursor means "go", any other (pasted text) becomes a space.
+                            val typedBreak = new.text.length == field.text.length + 1 && new.text.count { it == '\n' } == 1
+                            val clean = if ('\n' in new.text) {
+                                val text = if (typedBreak) new.text.replace("\n", "") else new.text.replace('\n', ' ')
+                                TextFieldValue(text, TextRange(text.length))
+                            } else new
+                            field = clean
+                            if (clean.text != state.query) onQuery(clean.text)
+                            if (typedBreak) onSubmit()
                         },
-                        singleLine = true,
+                        maxLines = 1,
                         textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
@@ -183,6 +240,13 @@ fun SearchScreen(
                                 }
                             },
                     )
+                }
+                Text(
+                    "⚙",
+                    Modifier.clickable(onClick = onSettings).padding(horizontal = 18.dp, vertical = 14.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 }
                 HorizontalDivider()
                 state.message?.let {

@@ -1,0 +1,64 @@
+package dev.foldbar.config
+
+import dev.foldbar.core.search.Source
+
+enum class FontChoice(val label: String) {
+    ONE_UI("One UI Sans (font của máy)"),
+    ROBOTO("Roboto"),
+    SERIF("Serif"),
+    MONO("Monospace"),
+}
+
+enum class TextSize(val label: String, val scale: Float) {
+    SMALL("Nhỏ", 0.9f),
+    MEDIUM("Vừa", 1f),
+    LARGE("Lớn", 1.15f),
+    HUGE("Rất lớn", 1.3f),
+}
+
+/** Everything the owner can change on the settings screen. */
+data class Config(
+    val swipeEnabled: Boolean = true,
+    /** How far the finger must travel down before the panel opens. */
+    val swipeDistanceDp: Int = 90,
+    val font: FontChoice = FontChoice.ONE_UI,
+    val textSize: TextSize = TextSize.MEDIUM,
+    /** Volume up/down move the selection while the panel is open. */
+    val volumeKeysMove: Boolean = true,
+    /** Sources left out of the search. Apps are always searched. */
+    val hiddenSources: Set<Source> = emptySet(),
+) {
+    fun toMap(): Map<String, String> = mapOf(
+        SWIPE_ENABLED to swipeEnabled.toString(),
+        SWIPE_DISTANCE_DP to swipeDistanceDp.toString(),
+        FONT to font.name,
+        TEXT_SIZE to textSize.name,
+        VOLUME_KEYS to volumeKeysMove.toString(),
+        HIDDEN_SOURCES to hiddenSources.joinToString(",") { it.name },
+    )
+
+    companion object {
+        const val MIN_SWIPE_DP = 20
+        const val MAX_SWIPE_DP = 400
+        const val SWIPE_ENABLED = "swipe_enabled"
+        const val SWIPE_DISTANCE_DP = "swipe_distance_dp"
+        const val FONT = "font"
+        const val TEXT_SIZE = "text_size"
+        const val VOLUME_KEYS = "volume_keys_move"
+        const val HIDDEN_SOURCES = "hidden_sources"
+
+        fun fromMap(map: Map<String, String>): Config {
+            val d = Config()
+            return Config(
+                swipeEnabled = map[SWIPE_ENABLED]?.toBooleanStrictOrNull() ?: d.swipeEnabled,
+                swipeDistanceDp = (map[SWIPE_DISTANCE_DP]?.toIntOrNull() ?: d.swipeDistanceDp).coerceIn(MIN_SWIPE_DP, MAX_SWIPE_DP),
+                font = FontChoice.entries.firstOrNull { it.name == map[FONT] } ?: d.font,
+                textSize = TextSize.entries.firstOrNull { it.name == map[TEXT_SIZE] } ?: d.textSize,
+                volumeKeysMove = map[VOLUME_KEYS]?.toBooleanStrictOrNull() ?: d.volumeKeysMove,
+                hiddenSources = map[HIDDEN_SOURCES].orEmpty().split(',')
+                    .mapNotNull { name -> Source.entries.firstOrNull { it.name == name } }
+                    .filter { it != Source.APP }.toSet(),
+            )
+        }
+    }
+}
