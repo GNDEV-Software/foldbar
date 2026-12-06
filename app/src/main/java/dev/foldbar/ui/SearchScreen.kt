@@ -270,6 +270,10 @@ fun SearchScreen(
         ) {
             // rows inside the panel take the same see-through level as the panel itself
             androidx.compose.runtime.CompositionLocalProvider(LocalPanelFill provides fill) {
+            // The more see-through the panel, the closer secondary text moves to the main text colour,
+            // so hints, labels and subtitles keep their contrast over the glass.
+            val scheme = MaterialTheme.colorScheme
+            MaterialTheme(colorScheme = scheme.copy(onSurfaceVariant = androidx.compose.ui.graphics.lerp(scheme.onSurface, scheme.onSurfaceVariant, fill))) {
             Column(Modifier.padding(top = 8.dp)) {
                 // The search field: a pill inside the panel, outlined in the accent colour while typing.
                 val typingNow = state.query.isNotEmpty()
@@ -469,6 +473,7 @@ fun SearchScreen(
                         )
                     }
                 }
+            }
             }
             }
         }

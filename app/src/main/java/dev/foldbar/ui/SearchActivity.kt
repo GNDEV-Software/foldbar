@@ -307,8 +307,12 @@ class SearchActivity : ComponentActivity() {
         /** In pixels; strong enough that the screen behind reads as colour, not content. */
         /** The panel's corner radius, which the blur under it follows. */
         const val PANEL_CORNER_DP = 32f
-        /** Strength of the theme tint inside the blur: enough for text, still glass. */
-        const val GLASS_TINT = 0.55f
+        /**
+         * Strength of the theme tint inside the blur. Measured on the phone: at 0.55 a dark wallpaper
+         * blurred to a mid grey-blue where secondary text fell to about 2:1, so the glass is tinted
+         * firmly to the theme's light (or dark) panel colour.
+         */
+        const val GLASS_TINT = 0.78f
         /** One UI's blur radius runs on its own scale. */
         const val SAMSUNG_BLUR_RADIUS = 160
     }
