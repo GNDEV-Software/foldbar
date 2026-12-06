@@ -242,8 +242,9 @@ fun SearchScreen(
     }
     // TextFieldValue rather than a String, so text set from outside (a tapped command) puts the cursor at its end.
     val shown = if (cursorMoves) CursorPad.wrap(state.query) else state.query
-    var field by remember { mutableStateOf(TextFieldValue(shown, TextRange(state.query.length))) }
-    if (field.text != shown) field = TextFieldValue(shown, TextRange(state.query.length))
+    val end = if (cursorMoves) CursorPad.cursorAfter(state.query, 0, moved = true) else state.query.length
+    var field by remember { mutableStateOf(TextFieldValue(shown, TextRange(end))) }
+    if (field.text != shown) field = TextFieldValue(shown, TextRange(end))
 
     // The panel drops in from just above while the scrim fades up behind it.
     var entered by remember { mutableStateOf(false) }
@@ -349,7 +350,7 @@ fun SearchScreen(
                                 val change = CursorPad.read(state.query, new.text, new.selection.start)
                                 if (change.move != 0) onMove(change.move)
                                 val text = CursorPad.wrap(change.query)
-                                val cursor = TextRange(if (change.move != 0) change.query.length else minOf(new.selection.start, change.query.length))
+                                val cursor = TextRange(CursorPad.cursorAfter(change.query, new.selection.start, moved = change.move != 0))
                                 // keep the keyboard's own value (and its composing word) whenever the text is intact
                                 field = if (new.text == text) new.copy(selection = cursor) else TextFieldValue(text, cursor)
                                 if (change.query != state.query) onQuery(change.query)
