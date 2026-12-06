@@ -1,5 +1,6 @@
 package dev.foldbar.ui
 
+import dev.foldbar.core.text.tr
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -89,11 +90,11 @@ import java.time.ZoneId
 import dev.foldbar.core.search.Source
 
 fun Source.label(): String = when (this) {
-    Source.APP -> "Ứng dụng"
-    Source.SETTING -> "Cài đặt"
-    Source.CONTACT -> "Danh bạ"
-    Source.MESSAGE -> "Tin nhắn"
-    Source.FILE -> "Tệp"
+    Source.APP -> tr("Ứng dụng", "Apps")
+    Source.SETTING -> tr("Cài đặt", "Settings")
+    Source.CONTACT -> tr("Danh bạ", "Contacts")
+    Source.MESSAGE -> tr("Tin nhắn", "Messages")
+    Source.FILE -> tr("Tệp", "Files")
 }
 
 @Composable
@@ -201,7 +202,7 @@ fun SearchScreen(
                 Box(Modifier.weight(1f).padding(start = 20.dp, top = 18.dp, bottom = 18.dp)) {
                     if (state.query.isEmpty()) {
                         Text(
-                            "Tìm ứng dụng, cài đặt, danh bạ, tin nhắn, tệp… hoặc gõ /",
+                            tr("Tìm ứng dụng, cài đặt, danh bạ, tin nhắn, tệp… hoặc gõ /", "Search apps, settings, contacts, messages, files… or type /"),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -256,7 +257,7 @@ fun SearchScreen(
                 }
                 Icon(
                     painterResource(R.drawable.ic_settings),
-                    contentDescription = "Cài đặt Foldbar",
+                    contentDescription = tr("Cài đặt Foldbar", "Foldbar settings"),
                     modifier = Modifier
                         .padding(end = 8.dp)
                         .clip(CircleShape)
@@ -277,14 +278,14 @@ fun SearchScreen(
                 }
                 extraRows()
                 for (command in state.commandSuggestions) {
-                    PanelRow("Lệnh", "/${command.name}", command.hint, onClick = { onQuery("/${command.name} ") })
+                    PanelRow(tr("Lệnh", "Command"), "/${command.name}", command.hint, onClick = { onQuery("/${command.name} ") })
                 }
                 state.commandPreview?.let { p ->
-                    PanelRow(if (p.canRun) "Nhắc" else "Thiếu", p.title, p.subtitle, onClick = onSubmit, dim = !p.canRun)
+                    PanelRow(if (p.canRun) tr("Nhắc", "Remind") else tr("Thiếu", "Missing"), p.title, p.subtitle, onClick = onSubmit, dim = !p.canRun)
                 }
                 if (state.query.trim().equals("/remind", ignoreCase = true)) {
                     Text(
-                        if (state.reminders.isEmpty()) "Chưa có lời nhắc nào. Ví dụ: /remind họp team mai 9h" else "Lời nhắc sắp tới",
+                        if (state.reminders.isEmpty()) tr("Chưa có lời nhắc nào. Ví dụ: /remind họp team mai 9h", "No reminders yet. Example: /remind team meeting tomorrow 9am") else tr("Lời nhắc sắp tới", "Upcoming reminders"),
                         Modifier.padding(start = 20.dp, top = 10.dp, bottom = 2.dp, end = 20.dp),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -301,13 +302,13 @@ fun SearchScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            TextButton(onClick = { onDeleteReminder(r) }) { Text("Xoá") }
+                            TextButton(onClick = { onDeleteReminder(r) }) { Text(tr("Xoá", "Delete")) }
                         }
                     }
                 }
                 if (state.query.isBlank() && state.results.isNotEmpty()) {
                     Text(
-                        "Gần đây",
+                        tr("Gần đây", "Recent"),
                         Modifier.padding(start = 20.dp, top = 10.dp, bottom = 2.dp),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -323,7 +324,7 @@ fun SearchScreen(
                     }
                     items(state.permissionRows) { source ->
                         Text(
-                            "Cấp quyền để tìm ${source.label()}",
+                            tr("Cấp quyền để tìm ${source.label()}", "Allow access to search ${source.label()}"),
                             Modifier.fillMaxWidth().clickable { onGrant(source) }.padding(horizontal = 20.dp, vertical = 10.dp),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.tertiary,

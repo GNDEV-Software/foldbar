@@ -1,5 +1,6 @@
 package dev.foldbar.remind
 
+import dev.foldbar.core.text.tr
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,6 +11,7 @@ import android.util.Log
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        dev.foldbar.config.ConfigStore(context).load() // sets the language of the notification
         val id = intent.data?.lastPathSegment?.toLongOrNull() ?: return
         val store = Reminders.store(context)
         val notifications = context.getSystemService(NotificationManager::class.java)
@@ -39,20 +41,20 @@ class ReminderReceiver : BroadcastReceiver() {
         fun notify(context: Context, r: Reminder) {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Lời nhắc", NotificationManager.IMPORTANCE_HIGH),
+                NotificationChannel(CHANNEL, tr("Lời nhắc", "Reminder"), NotificationManager.IMPORTANCE_HIGH),
             )
             val done = ReminderScheduler.pending(context, r.id, ACTION_DONE)
             val snooze = ReminderScheduler.pending(context, r.id, ACTION_SNOOZE)
             val notification = Notification.Builder(context, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
-                .setContentTitle(r.text.ifBlank { "Lời nhắc" })
-                .setContentText("Foldbar nhắc bạn")
+                .setContentTitle(r.text.ifBlank { tr("Lời nhắc", "Reminder") })
+                .setContentText(tr("Foldbar nhắc bạn", "Reminder from Foldbar"))
                 .setCategory(Notification.CATEGORY_REMINDER)
                 .setWhen(r.atEpochMillis)
                 .setShowWhen(true)
                 .setDeleteIntent(done) // swiping it away counts as done
-                .addAction(Notification.Action.Builder(null, "Xong", done).build())
-                .addAction(Notification.Action.Builder(null, "Hoãn 10 phút", snooze).build())
+                .addAction(Notification.Action.Builder(null, tr("Xong", "Done"), done).build())
+                .addAction(Notification.Action.Builder(null, tr("Hoãn 10 phút", "Snooze 10 min"), snooze).build())
                 .build()
             try {
                 manager.notify(r.id.toInt(), notification)

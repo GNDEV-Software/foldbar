@@ -1,5 +1,6 @@
 package dev.foldbar.root
 
+import dev.foldbar.core.text.tr
 enum class AppAction { INFO, DISABLE, ENABLE, UNINSTALL, CLEAR_DATA }
 
 sealed interface Availability {
@@ -44,17 +45,17 @@ class AppActions(
     }
 
     suspend fun perform(action: AppAction, packageName: String, isSystemApp: Boolean): RootResult {
-        if (isProtected(packageName)) return RootResult(false, "Ứng dụng này được bảo vệ")
+        if (isProtected(packageName)) return RootResult(false, tr("Ứng dụng này được bảo vệ", "This app is protected"))
         val command = try {
             command(action, packageName, isSystemApp)
         } catch (e: IllegalArgumentException) {
-            return RootResult(false, "Tên gói không hợp lệ")
-        } ?: return RootResult(false, "Không có lệnh cho thao tác này")
+            return RootResult(false, tr("Tên gói không hợp lệ", "Invalid package name"))
+        } ?: return RootResult(false, tr("Không có lệnh cho thao tác này", "No command for this action"))
         return shell(command)
     }
 
     companion object {
-        const val NEEDS_ROOT = "Cần quyền root (KernelSU)"
+        val NEEDS_ROOT get() = tr("Cần quyền root (KernelSU)", "Root access (KernelSU) is needed")
         private val PACKAGE_NAME = Regex("^[A-Za-z0-9_.]+$")
     }
 }

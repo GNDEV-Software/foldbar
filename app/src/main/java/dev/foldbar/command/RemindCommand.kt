@@ -1,5 +1,6 @@
 package dev.foldbar.command
 
+import dev.foldbar.core.text.tr
 import dev.foldbar.core.remind.DateTimeParser
 import dev.foldbar.core.remind.ParsedReminder
 import java.time.DayOfWeek
@@ -8,13 +9,13 @@ import java.time.format.DateTimeFormatter
 
 class RemindCommand(private val addReminder: (text: String, at: LocalDateTime) -> Unit) : Command {
     override val name = "remind"
-    override val hint = "/remind nội dung ngày giờ"
+    override val hint get() = tr("/remind nội dung ngày giờ", "/remind text date time")
 
     override fun preview(args: String, now: LocalDateTime): CommandPreview =
         when (val parsed = DateTimeParser.parse(args, now)) {
             is ParsedReminder.Ready -> CommandPreview(
                 title = title(parsed.text),
-                subtitle = describe(parsed.at, now) + if (parsed.rolledOver) " (thời điểm gần nhất)" else "",
+                subtitle = describe(parsed.at, now) + if (parsed.rolledOver) tr(" (thời điểm gần nhất)", " (next occurrence)") else "",
                 canRun = true,
             )
             is ParsedReminder.NeedsWhen -> CommandPreview(title(parsed.text), NEEDS_WHEN, canRun = false)
@@ -27,25 +28,25 @@ class RemindCommand(private val addReminder: (text: String, at: LocalDateTime) -
     }
 
     companion object {
-        const val NEEDS_WHEN = "Thêm ngày hoặc giờ, ví dụ: mai 9h"
+        val NEEDS_WHEN get() = tr("Thêm ngày hoặc giờ, ví dụ: mai 9h", "Add a date or time, e.g. tomorrow 9am")
         private val SAME_YEAR = DateTimeFormatter.ofPattern("dd/MM HH:mm")
         private val OTHER_YEAR = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
 
         fun title(text: String): String =
-            if (text.isBlank()) "Lời nhắc" else text.replaceFirstChar { it.uppercase() }
+            if (text.isBlank()) tr("Lời nhắc", "Reminder") else text.replaceFirstChar { it.uppercase() }
 
         /** "Chủ nhật 06/12 09:00"; the year appears only when it is not the current one. */
         fun describe(at: LocalDateTime, now: LocalDateTime): String =
             weekday(at.dayOfWeek) + " " + at.format(if (at.year == now.year) SAME_YEAR else OTHER_YEAR)
 
         private fun weekday(day: DayOfWeek) = when (day) {
-            DayOfWeek.MONDAY -> "Thứ hai"
-            DayOfWeek.TUESDAY -> "Thứ ba"
-            DayOfWeek.WEDNESDAY -> "Thứ tư"
-            DayOfWeek.THURSDAY -> "Thứ năm"
-            DayOfWeek.FRIDAY -> "Thứ sáu"
-            DayOfWeek.SATURDAY -> "Thứ bảy"
-            DayOfWeek.SUNDAY -> "Chủ nhật"
+            DayOfWeek.MONDAY -> tr("Thứ hai", "Monday")
+            DayOfWeek.TUESDAY -> tr("Thứ ba", "Tuesday")
+            DayOfWeek.WEDNESDAY -> tr("Thứ tư", "Wednesday")
+            DayOfWeek.THURSDAY -> tr("Thứ năm", "Thursday")
+            DayOfWeek.FRIDAY -> tr("Thứ sáu", "Friday")
+            DayOfWeek.SATURDAY -> tr("Thứ bảy", "Saturday")
+            DayOfWeek.SUNDAY -> tr("Chủ nhật", "Sunday")
         }
     }
 }

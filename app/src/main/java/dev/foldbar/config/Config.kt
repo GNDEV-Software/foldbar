@@ -1,19 +1,39 @@
 package dev.foldbar.config
 
 import dev.foldbar.core.search.Source
+import dev.foldbar.core.text.tr
 
-enum class FontChoice(val label: String) {
-    ONE_UI("Mặc định (One UI Sans)"),
-    ROBOTO("Roboto"),
-    SERIF("Có chân (Serif)"),
-    MONO("Đơn cách (Monospace)"),
+enum class FontChoice(private val vi: String, private val en: String) {
+    ONE_UI("Mặc định (One UI Sans)", "Default (One UI Sans)"),
+    ROBOTO("Roboto", "Roboto"),
+    SERIF("Có chân (Serif)", "Serif"),
+    MONO("Đơn cách (Monospace)", "Monospace");
+
+    val label get() = tr(vi, en)
 }
 
-enum class TextSize(val label: String, val scale: Float) {
-    SMALL("Nhỏ", 0.9f),
-    MEDIUM("Trung bình", 1f),
-    LARGE("Lớn", 1.15f),
-    HUGE("Rất lớn", 1.3f),
+enum class TextSize(private val vi: String, private val en: String, val scale: Float) {
+    SMALL("Nhỏ", "Small", 0.9f),
+    MEDIUM("Trung bình", "Medium", 1f),
+    LARGE("Lớn", "Large", 1.15f),
+    HUGE("Rất lớn", "Extra large", 1.3f);
+
+    val label get() = tr(vi, en)
+}
+
+enum class Language(private val vi: String, private val en: String) {
+    SYSTEM("Theo hệ thống", "System default"),
+    VIETNAMESE("Tiếng Việt", "Tiếng Việt"),
+    ENGLISH("English", "English");
+
+    val label get() = tr(vi, en)
+
+    /** Vietnamese when the phone is in Vietnamese, English for every other system language. */
+    fun isEnglish(systemLanguage: String): Boolean = when (this) {
+        SYSTEM -> systemLanguage != "vi"
+        VIETNAMESE -> false
+        ENGLISH -> true
+    }
 }
 
 /** Everything the owner can change on the settings screen. */
@@ -21,6 +41,7 @@ data class Config(
     val swipeEnabled: Boolean = true,
     /** How far the finger must travel down before the panel opens. */
     val swipeDistanceDp: Int = 90,
+    val language: Language = Language.SYSTEM,
     val font: FontChoice = FontChoice.ONE_UI,
     val textSize: TextSize = TextSize.MEDIUM,
     /** Sliding along the keyboard's space bar moves the selection up and down. */
@@ -33,6 +54,7 @@ data class Config(
     fun toMap(): Map<String, String> = mapOf(
         SWIPE_ENABLED to swipeEnabled.toString(),
         SWIPE_DISTANCE_DP to swipeDistanceDp.toString(),
+        LANGUAGE to language.name,
         FONT to font.name,
         TEXT_SIZE to textSize.name,
         VOLUME_KEYS to volumeKeysMove.toString(),
@@ -45,6 +67,7 @@ data class Config(
         const val MAX_SWIPE_DP = 400
         const val SWIPE_ENABLED = "swipe_enabled"
         const val SWIPE_DISTANCE_DP = "swipe_distance_dp"
+        const val LANGUAGE = "language"
         const val FONT = "font"
         const val TEXT_SIZE = "text_size"
         const val VOLUME_KEYS = "volume_keys_move"
@@ -56,6 +79,7 @@ data class Config(
             return Config(
                 swipeEnabled = map[SWIPE_ENABLED]?.toBooleanStrictOrNull() ?: d.swipeEnabled,
                 swipeDistanceDp = (map[SWIPE_DISTANCE_DP]?.toIntOrNull() ?: d.swipeDistanceDp).coerceIn(MIN_SWIPE_DP, MAX_SWIPE_DP),
+                language = Language.entries.firstOrNull { it.name == map[LANGUAGE] } ?: d.language,
                 font = FontChoice.entries.firstOrNull { it.name == map[FONT] } ?: d.font,
                 textSize = TextSize.entries.firstOrNull { it.name == map[TEXT_SIZE] } ?: d.textSize,
                 spaceSwipeMoves = map[SPACE_SWIPE]?.toBooleanStrictOrNull() ?: d.spaceSwipeMoves,

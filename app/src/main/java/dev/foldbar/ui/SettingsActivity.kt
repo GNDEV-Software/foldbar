@@ -1,5 +1,6 @@
 package dev.foldbar.ui
 
+import dev.foldbar.core.text.tr
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import dev.foldbar.config.Config
 import dev.foldbar.config.ConfigStore
 import dev.foldbar.config.FontChoice
+import dev.foldbar.config.Language
 import dev.foldbar.config.TextSize
 import dev.foldbar.core.search.Source
 import kotlin.math.roundToInt
@@ -59,8 +61,8 @@ class SettingsActivity : ComponentActivity() {
             var config by remember { mutableStateOf(store.load()) }
             FoldbarTheme(config) {
                 SettingsScreen(config, onBack = ::finish) {
-                    config = it
                     store.save(it)
+                    config = store.load() // also switches the language shown
                 }
             }
         }
@@ -76,26 +78,26 @@ fun SettingsScreen(config: Config, onBack: () -> Unit, onChange: (Config) -> Uni
                 Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 16.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         painterResource(R.drawable.ic_back),
-                        contentDescription = "Quay lại",
+                        contentDescription = tr("Quay lại", "Back"),
                         modifier = Modifier.clip(CircleShape).clickable(onClick = onBack).padding(12.dp).size(24.dp),
                     )
-                    Text("Cài đặt Foldbar", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
+                    Text(tr("Cài đặt Foldbar", "Foldbar settings"), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.titleLarge)
                 }
 
-                Section("Cử chỉ") {
+                Section(tr("Cử chỉ", "Gestures")) {
                     SwitchRow(
-                        "Vuốt xuống để mở Foldbar",
-                        "Vuốt xuống trên Màn hình chờ. Khi tắt, thao tác này mở bảng thông báo.",
+                        tr("Vuốt xuống để mở Foldbar", "Swipe down to open Foldbar"),
+                        tr("Vuốt xuống trên Màn hình chờ. Khi tắt, thao tác này mở bảng thông báo.", "Swipe down on the Home screen. When off, this gesture opens the notification panel."),
                         config.swipeEnabled,
                     ) { onChange(config.copy(swipeEnabled = it)) }
                     RowDivider()
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                         Row {
-                            Text("Khoảng cách vuốt", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text(tr("Khoảng cách vuốt", "Swipe distance"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                             Text("${config.swipeDistanceDp} dp", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
                         }
                         Text(
-                            "Quãng đường tối thiểu cần vuốt để mở Foldbar",
+                            tr("Quãng đường tối thiểu cần vuốt để mở Foldbar", "How far you need to swipe before Foldbar opens"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -106,34 +108,36 @@ fun SettingsScreen(config: Config, onBack: () -> Unit, onChange: (Config) -> Uni
                             enabled = config.swipeEnabled,
                         )
                         Row {
-                            Text("Ngắn", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Dài", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("Ngắn", "Short"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("Dài", "Long"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
 
-                Section("Chọn kết quả") {
+                Section(tr("Chọn kết quả", "Result selection")) {
                     SwitchRow(
-                        "Vuốt trên phím cách",
-                        "Vuốt sang phải để chọn kết quả bên dưới, sang trái để chọn kết quả bên trên",
+                        tr("Vuốt trên phím cách", "Swipe on the space bar"),
+                        tr("Vuốt sang phải để chọn kết quả bên dưới, sang trái để chọn kết quả bên trên", "Swipe right to select the next result, left to select the previous one"),
                         config.spaceSwipeMoves,
                     ) { onChange(config.copy(spaceSwipeMoves = it)) }
                     RowDivider()
                     SwitchRow(
-                        "Phím âm lượng",
-                        "Dùng phím tăng, giảm âm lượng để chọn kết quả khi Foldbar đang mở",
+                        tr("Phím âm lượng", "Volume keys"),
+                        tr("Dùng phím tăng, giảm âm lượng để chọn kết quả khi Foldbar đang mở", "Use the volume up and down keys to select a result while Foldbar is open"),
                         config.volumeKeysMove,
                     ) { onChange(config.copy(volumeKeysMove = it)) }
                 }
 
-                Section("Hiển thị") {
-                    ValueRow("Kiểu phông chữ", config.font.label) { picking = "font" }
+                Section(tr("Hiển thị", "Display")) {
+                    ValueRow(tr("Ngôn ngữ", "Language"), config.language.label) { picking = "language" }
                     RowDivider()
-                    ValueRow("Kích thước phông chữ", config.textSize.label) { picking = "size" }
+                    ValueRow(tr("Kiểu phông chữ", "Font style"), config.font.label) { picking = "font" }
+                    RowDivider()
+                    ValueRow(tr("Kích thước phông chữ", "Font size"), config.textSize.label) { picking = "size" }
                 }
 
-                Section("Nguồn tìm kiếm") {
-                    SwitchRow("Ứng dụng", "Luôn bật", checked = true, enabled = false) {}
+                Section(tr("Nguồn tìm kiếm", "Search sources")) {
+                    SwitchRow(tr("Ứng dụng", "Apps"), tr("Luôn bật", "Always on"), checked = true, enabled = false) {}
                     for (source in Source.entries.filter { it != Source.APP }) {
                         RowDivider()
                         SwitchRow(source.label(), null, source !in config.hiddenSources) { on ->
@@ -145,10 +149,13 @@ fun SettingsScreen(config: Config, onBack: () -> Unit, onChange: (Config) -> Uni
         }
     }
     when (picking) {
-        "font" -> ChoiceDialog("Kiểu phông chữ", FontChoice.entries, config.font, { it.label }, { picking = null }) {
+        "language" -> ChoiceDialog(tr("Ngôn ngữ", "Language"), Language.entries, config.language, { it.label }, { picking = null }) {
+            onChange(config.copy(language = it))
+        }
+        "font" -> ChoiceDialog(tr("Kiểu phông chữ", "Font style"), FontChoice.entries, config.font, { it.label }, { picking = null }) {
             onChange(config.copy(font = it))
         }
-        "size" -> ChoiceDialog("Kích thước phông chữ", TextSize.entries, config.textSize, { it.label }, { picking = null }) {
+        "size" -> ChoiceDialog(tr("Kích thước phông chữ", "Font size"), TextSize.entries, config.textSize, { it.label }, { picking = null }) {
             onChange(config.copy(textSize = it))
         }
     }
@@ -218,6 +225,6 @@ private fun <T> ChoiceDialog(title: String, options: List<T>, current: T, label:
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onClose) { Text("Huỷ") } },
+        confirmButton = { TextButton(onClick = onClose) { Text(tr("Huỷ", "Cancel")) } },
     )
 }

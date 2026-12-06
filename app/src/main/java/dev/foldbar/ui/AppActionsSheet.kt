@@ -1,5 +1,6 @@
 package dev.foldbar.ui
 
+import dev.foldbar.core.text.tr
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -68,7 +69,7 @@ class AppActionsController(
         val app = appOf(result) ?: return
         scope.launch {
             if (graph.actions.isProtected(app.packageName) || !graph.rootAvailable()) {
-                vm.showMessage("${app.label} đang tắt. ${AppActions.NEEDS_ROOT} để bật lại.")
+                vm.showMessage(tr("${app.label} đang tắt. ${AppActions.NEEDS_ROOT} để bật lại.", "${app.label} is disabled. ${AppActions.NEEDS_ROOT} to enable it."))
             } else {
                 confirm = Confirm(app, AppAction.ENABLE, openAfter = true)
             }
@@ -112,7 +113,7 @@ class AppActionsController(
             val result = graph.actions.perform(action, app.packageName, app.isSystem)
             if (!result.ok) {
                 // spec 5.7: show what the command said, leave the row as it was
-                vm.showMessage(result.output.ifBlank { "Lệnh không chạy được" })
+                vm.showMessage(result.output.ifBlank { tr("Lệnh không chạy được", "The command failed") })
                 return@launch
             }
             graph.apps.refresh()
@@ -129,17 +130,17 @@ class AppActionsController(
         try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
-            vm.showMessage("Không mở được")
+            vm.showMessage(tr("Không mở được", "Couldn't open"))
         }
     }
 }
 
 private fun AppAction.label() = when (this) {
-    AppAction.INFO -> "Thông tin ứng dụng"
-    AppAction.DISABLE -> "Tắt ứng dụng"
-    AppAction.ENABLE -> "Bật lại"
-    AppAction.UNINSTALL -> "Gỡ cài đặt"
-    AppAction.CLEAR_DATA -> "Xoá dữ liệu"
+    AppAction.INFO -> tr("Thông tin ứng dụng", "App info")
+    AppAction.DISABLE -> tr("Tắt ứng dụng", "Disable app")
+    AppAction.ENABLE -> tr("Bật lại", "Enable")
+    AppAction.UNINSTALL -> tr("Gỡ cài đặt", "Uninstall")
+    AppAction.CLEAR_DATA -> tr("Xoá dữ liệu", "Clear data")
 }
 
 /** Row shown in the panel right after a disable. */
@@ -147,8 +148,8 @@ private fun AppAction.label() = when (this) {
 fun UndoRow(c: AppActionsController) {
     val app = c.undo ?: return
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Đã tắt ${app.label}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        TextButton(onClick = c::undoDisable) { Text("Hoàn tác") }
+        Text(tr("Đã tắt ${app.label}", "${app.label} disabled"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        TextButton(onClick = c::undoDisable) { Text(tr("Hoàn tác", "Undo")) }
     }
 }
 
@@ -189,16 +190,16 @@ fun AppActionsSheet(c: AppActionsController) {
     c.confirm?.let { confirm ->
         val name = confirm.app.label
         val (title, body, button) = when (confirm.action) {
-            AppAction.UNINSTALL -> Triple("Gỡ $name?", "Ứng dụng và toàn bộ dữ liệu của nó sẽ bị xoá. Không thể hoàn tác.", "Gỡ")
-            AppAction.CLEAR_DATA -> Triple("Xoá dữ liệu của $name?", "Tài khoản, cài đặt và mọi dữ liệu trong ứng dụng sẽ mất. Không thể hoàn tác.", "Xoá dữ liệu")
-            else -> Triple("Bật lại $name?", "Ứng dụng đang tắt. Bật lại rồi mở.", "Bật")
+            AppAction.UNINSTALL -> Triple(tr("Gỡ $name?", "Uninstall $name?"), tr("Ứng dụng và toàn bộ dữ liệu của nó sẽ bị xoá. Không thể hoàn tác.", "The app and all of its data will be removed. This can't be undone."), tr("Gỡ", "Uninstall"))
+            AppAction.CLEAR_DATA -> Triple(tr("Xoá dữ liệu của $name?", "Clear data for $name?"), tr("Tài khoản, cài đặt và mọi dữ liệu trong ứng dụng sẽ mất. Không thể hoàn tác.", "Accounts, settings and all data in the app will be lost. This can't be undone."), tr("Xoá dữ liệu", "Clear data"))
+            else -> Triple(tr("Bật lại $name?", "Enable $name?"), tr("Ứng dụng đang tắt. Bật lại rồi mở.", "This app is disabled. Enable it, then open it."), tr("Bật", "Enable"))
         }
         AlertDialog(
             onDismissRequest = c::dismiss,
             title = { Text(title) },
             text = { Text(body) },
             confirmButton = { TextButton(onClick = c::confirmed) { Text(button) } },
-            dismissButton = { TextButton(onClick = c::dismiss) { Text("Huỷ") } },
+            dismissButton = { TextButton(onClick = c::dismiss) { Text(tr("Huỷ", "Cancel")) } },
         )
     }
 }

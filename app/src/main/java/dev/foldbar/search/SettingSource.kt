@@ -18,7 +18,7 @@ class SettingSource(context: Context) : SearchSource {
         }
     }
 
-    private val vietnamese: Boolean get() = java.util.Locale.getDefault().language == "vi"
+    private val vietnamese: Boolean get() = !dev.foldbar.core.text.Lang.english
 
     override fun missingPermission(): String? = null
 

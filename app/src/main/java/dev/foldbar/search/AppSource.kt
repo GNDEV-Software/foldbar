@@ -1,5 +1,6 @@
 package dev.foldbar.search
 
+import dev.foldbar.core.text.tr
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -67,7 +68,7 @@ class AppSource(context: Context) : SearchSource {
                     key = "app:${e.packageName}",
                     source = Source.APP,
                     title = e.label,
-                    subtitle = if (e.disabled) "Đã tắt" else null,
+                    subtitle = if (e.disabled) tr("Đã tắt", "Disabled") else null,
                     score = score,
                     target = Target.App(e.packageName, e.activity),
                     disabled = e.disabled,

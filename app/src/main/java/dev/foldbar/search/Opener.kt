@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import dev.foldbar.core.search.Target
+import dev.foldbar.core.text.tr
 
 sealed interface OpenOutcome {
     data object Opened : OpenOutcome
@@ -13,7 +14,7 @@ sealed interface OpenOutcome {
 }
 
 object Opener {
-    const val FAILED_MESSAGE = "Không mở được, mục này có thể đã bị gỡ"
+    val FAILED_MESSAGE get() = tr("Không mở được, mục này có thể đã bị gỡ", "Couldn't open; this item may have been removed")
 
     fun open(context: Context, target: Target): OpenOutcome = try {
         // A viewer still "opens" a deleted file or contact, so check that the row is there first.

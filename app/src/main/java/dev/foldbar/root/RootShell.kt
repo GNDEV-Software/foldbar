@@ -1,5 +1,6 @@
 package dev.foldbar.root
 
+import dev.foldbar.core.text.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -17,7 +18,7 @@ object RootShell {
             val reader = thread { text = runCatching { process.inputStream.bufferedReader().readText() }.getOrDefault("") }
             if (!process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)) {
                 process.destroyForcibly()
-                return@withContext RootResult(false, "Hết thời gian chờ lệnh root")
+                return@withContext RootResult(false, tr("Hết thời gian chờ lệnh root", "The root command timed out"))
             }
             reader.join(1_000)
             RootResult(process.exitValue() == 0, text.trim())

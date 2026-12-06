@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Cài đặt Foldbar</string>
+    <string name="xposed_description">Vuốt xuống ở Màn hình chờ One UI để mở ô tìm Foldbar</string>
+</resources>
