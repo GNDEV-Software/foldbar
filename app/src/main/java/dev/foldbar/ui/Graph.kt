@@ -23,6 +23,8 @@ object Graph {
         val contacts = ContactSource(context)
         val sources: List<SearchSource> =
             listOf(apps, SettingSource(context), contacts, FileSource(context), MessageSource(context, contacts))
+        /** The online Translate connector, added to [sources] only when the owner turned it on. */
+        val translate = dev.foldbar.search.TranslateSource()
 
         /** Apps Foldbar refuses to disable, uninstall or wipe (spec 5.5). */
         val actions = AppActions(

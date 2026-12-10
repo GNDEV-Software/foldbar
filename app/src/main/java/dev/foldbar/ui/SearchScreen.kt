@@ -122,6 +122,7 @@ fun Source.label(): String = when (this) {
     Source.FILE -> tr("Tệp", "Files")
     Source.WEB -> "Web"
     Source.CALC -> tr("Máy tính", "Calculator")
+    Source.TRANSLATE -> tr("Dịch", "Translate")
 }
 
 @Composable

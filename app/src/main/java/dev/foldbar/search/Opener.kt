@@ -22,6 +22,7 @@ object Opener {
         if (uri != null && !exists(context, Uri.parse(uri))) throw java.io.FileNotFoundException(uri)
         when (target) {
             is Target.Calculation -> copy(context, target.value)
+            is Target.Translation -> copy(context, target.translated)
             is Target.WebSearch -> webSearch(context, target.query)
             else -> context.startActivity(intentFor(target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
@@ -71,6 +72,6 @@ object Opener {
         is Target.FileItem -> Intent(Intent.ACTION_VIEW)
             .setDataAndType(Uri.parse(target.contentUri), target.mimeType ?: "*/*")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        is Target.WebSearch, is Target.Calculation -> error("opened directly")
+        is Target.WebSearch, is Target.Calculation, is Target.Translation -> error("opened directly")
     }
 }

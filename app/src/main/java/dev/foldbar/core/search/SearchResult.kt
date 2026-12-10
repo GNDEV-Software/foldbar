@@ -6,13 +6,15 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class Source {
     APP, SETTING, CONTACT, FILE, MESSAGE,
+    /** The query translated online (Google Translate); an opt-in connector, made from the query. */
+    TRANSLATE,
     /** Made from the query itself, not found on the phone: searching the web for it. */
     WEB,
     /** Made from the query itself: the answer to the arithmetic typed. */
     CALC;
 
-    /** Sources the owner can switch on and off; WEB and CALC are made from the query. */
-    val searchable: Boolean get() = this != WEB && this != CALC
+    /** Things found on the phone, which the owner switches on and off; the rest are made from the query. */
+    val searchable: Boolean get() = this != WEB && this != CALC && this != TRANSLATE
 }
 
 @Serializable
@@ -33,6 +35,9 @@ sealed interface Target {
     /** The answer [value] to [expression]; opening it copies the answer. */
     @Serializable
     data class Calculation(val expression: String, val value: String) : Target
+    /** [text] translated from language [from] to [to]; opening it copies [translated]. */
+    @Serializable
+    data class Translation(val text: String, val translated: String, val from: String, val to: String) : Target
 }
 
 @Serializable

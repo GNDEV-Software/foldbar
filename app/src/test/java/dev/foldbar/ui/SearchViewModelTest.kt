@@ -53,7 +53,8 @@ class SearchViewModelTest {
         sources: List<SearchSource>,
         usage: UsageStoreApi = FakeUsage(),
         open: (Target) -> OpenOutcome = { opened += it; OpenOutcome.Opened },
-    ) = SearchViewModel(sources, usage, open, CoroutineScope(UnconfinedTestDispatcher(testScheduler)))
+        autoLaunch: Boolean = false,
+    ) = SearchViewModel(sources, usage, open, CoroutineScope(UnconfinedTestDispatcher(testScheduler)), autoLaunchSingle = autoLaunch)
 
     @Test
     fun aSearchThatFindsNothingOffersToSearchTheWeb() = runTest {
@@ -333,5 +334,55 @@ class SearchViewModelTest {
         vm.onSubmit()
         assertEquals(1, ran)
         assertTrue(vm.state.value.finished)
+    }
+
+    @Test
+    fun aLoneAppOpensByItselfAfterAShortPause() = runTest {
+        val vm = vm(listOf(FakeSource(Source.APP) { listOf(zalo) }, FakeSource(Source.CONTACT) { emptyList() }), autoLaunch = true)
+        vm.onQuery("zal")
+        assertTrue(opened.isEmpty())
+        testScheduler.advanceTimeBy(400)
+        assertEquals(listOf<Target>(zalo.target), opened)
+        assertTrue(vm.state.value.finished)
+    }
+
+    @Test
+    fun typingOnCancelsTheLoneAppLaunch() = runTest {
+        val vm = vm(listOf(FakeSource(Source.APP) { q -> if (q == "zal") listOf(zalo) else emptyList() }), autoLaunch = true)
+        vm.onQuery("zal")
+        testScheduler.advanceTimeBy(100)
+        vm.onQuery("zalx")
+        testScheduler.advanceTimeBy(1_000)
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun noAutoLaunchWithMoreThanOneResultOrASingleLetterOrWhenOff() = runTest {
+        val two = vm(listOf(FakeSource(Source.APP) { listOf(zalo) }, FakeSource(Source.SETTING) { listOf(result("set:za", "Zalo settings", Source.SETTING)) }), autoLaunch = true)
+        two.onQuery("zal")
+        val short = vm(listOf(FakeSource(Source.APP) { listOf(zalo) }), autoLaunch = true)
+        short.onQuery("z")
+        val off = vm(listOf(FakeSource(Source.APP) { listOf(zalo) }))
+        off.onQuery("zal")
+        val contact = vm(listOf(FakeSource(Source.CONTACT) { listOf(result("c:an", "An", Source.CONTACT)) }), autoLaunch = true)
+        contact.onQuery("an")
+        testScheduler.advanceTimeBy(1_000)
+        assertTrue(opened.isEmpty())
+    }
+
+    @Test
+    fun theLoneAppLaunchDoesNotWaitForOnlineSources() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<List<SearchResult>>()
+        val online = object : SearchSource {
+            override val source = Source.TRANSLATE
+            override val minQueryLength = 1
+            override val online = true
+            override fun missingPermission(): String? = null
+            override suspend fun search(query: String) = gate.await()
+        }
+        val vm = vm(listOf(FakeSource(Source.APP) { listOf(zalo) }, online), autoLaunch = true)
+        vm.onQuery("zal")
+        testScheduler.advanceTimeBy(400)
+        assertEquals(listOf<Target>(zalo.target), opened)
     }
 }

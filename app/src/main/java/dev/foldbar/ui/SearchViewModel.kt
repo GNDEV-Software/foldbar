@@ -16,6 +16,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +49,8 @@ class SearchViewModel(
     private val commands: CommandRegistry = CommandRegistry(emptyList()),
     private val reminders: () -> List<Reminder> = { emptyList() },
     private val now: () -> LocalDateTime = LocalDateTime::now,
+    /** When a search finds exactly one app and nothing else, open it without waiting for Enter. */
+    private val autoLaunchSingle: Boolean = false,
 ) {
     private val _state = MutableStateFlow(SearchState())
     val state: StateFlow<SearchState> = _state.asStateFlow()
@@ -91,12 +94,18 @@ class SearchViewModel(
             // Apps rank first, so nothing is shown until the app source has answered: otherwise a fast
             // Enter right after opening could land on a setting that is about to be pushed down.
             var appsAnswered = searchable.none { it.source == Source.APP }
+            // Online sources (translation) can take a while; the lone-app check does not wait for them.
+            var localPending = searchable.count { !it.online }
+            var launchScheduled = false
             fun publish() = _state.update {
                 if (!appsAnswered) return@update it
                 val ranked = Ranker.rank(found, usage::count)
                 // Searching the web is offered for arithmetic, and for a search that found nothing once
                 // every source has answered (not before, or it would flash up and vanish).
-                val web = webSearch(query).takeIf { calc != null || (allAnswered && ranked.isEmpty()) }
+                // A translation alone does not count as found: the web row still comes once the phone has answered.
+                val web = webSearch(query).takeIf {
+                    calc != null || ((allAnswered || localPending == 0) && ranked.none { r -> r.source.searchable })
+                }
                 val rows = listOfNotNull(calc) + listOfNotNull(web) + ranked
                 it.copy(results = rows, permissionRows = denied.sorted(), selected = clamp(it.selected, rows.size))
             }
@@ -114,12 +123,30 @@ class SearchViewModel(
                     }
                     found += part
                     if (source.source == Source.APP) appsAnswered = true
+                    if (!source.online) localPending--
                     publish()
+                    if (!launchScheduled && localPending == 0 && autoLaunchSingle && calc == null) {
+                        launchScheduled = true
+                        loneApp(query, found)?.let { app ->
+                            launch {
+                                // a short pause: the next key press cancels this along with the search
+                                delay(AUTO_LAUNCH_DELAY_MS)
+                                if (_state.value.query == text) onTap(app)
+                            }
+                        }
+                    }
                 }
             }.joinAll()
             allAnswered = true
             publish()
         }
+    }
+
+    /** The one app a search found, when it found nothing else on the phone. */
+    private fun loneApp(query: String, found: List<SearchResult>): SearchResult? {
+        if (query.length < AUTO_LAUNCH_MIN_LENGTH) return null
+        val onPhone = found.filter { it.source.searchable }.distinctBy { it.key }
+        return onPhone.singleOrNull()?.takeIf { it.source == Source.APP && !it.disabled }
     }
 
     /** Run the current query again, e.g. after a permission was granted. */
@@ -210,6 +237,8 @@ class SearchViewModel(
 
     private companion object {
         const val RECENT_LIMIT = 8
+        const val AUTO_LAUNCH_MIN_LENGTH = 2
+        const val AUTO_LAUNCH_DELAY_MS = 350L
         const val OPERATORS = "+-*/x×÷^%"
     }
 }
