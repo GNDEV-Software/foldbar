@@ -12,8 +12,16 @@ android {
         applicationId = "dev.foldbar"
         minSdk = 34
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2.0"
+    }
+    buildTypes {
+        release {
+            // Signed with the same key as the builds already on the phone, so a GitHub release can
+            // replace them in place (Android refuses an update signed with another key).
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = false // the Xposed hook is looked up by name
+        }
     }
     buildFeatures {
         compose = true

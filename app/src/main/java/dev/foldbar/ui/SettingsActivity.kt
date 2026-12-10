@@ -179,6 +179,12 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                         tr("Dùng phím tăng, giảm âm lượng để chọn kết quả khi Foldbar đang mở", "Use the volume up and down keys to select a result while Foldbar is open"),
                         config.volumeKeysMove,
                     ) { onChange(config.copy(volumeKeysMove = it)) }
+                    RowDivider()
+                    SwitchRow(
+                        tr("Mở ngay khi chỉ có một ứng dụng", "Open a lone app right away"),
+                        tr("Khi kết quả chỉ có đúng một ứng dụng, Foldbar mở nó luôn mà không cần nhấn Enter", "When a search finds just one app and nothing else, Foldbar opens it without Enter"),
+                        config.launchLoneApp,
+                    ) { onChange(config.copy(launchLoneApp = it)) }
                 }
 
                 Section(tr("Hiển thị", "Display")) {
@@ -256,7 +262,18 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                             ) { onChange(config.copy(hideDisabledApps = it)) }
                         }
                     }
+                    RowDivider()
+                    SwitchRow(
+                        Source.TRANSLATE.label(),
+                        tr(
+                            "Dịch ngay điều bạn gõ (Anh ↔ Việt). Nội dung tìm kiếm được gửi tới Google Dịch.",
+                            "Translates what you type (English ↔ Vietnamese). Your searches are sent to Google Translate.",
+                        ),
+                        config.translateEnabled,
+                    ) { onChange(config.copy(translateEnabled = it)) }
                 }
+
+                UpdateSection(config.autoUpdateCheck) { onChange(config.copy(autoUpdateCheck = it)) }
             }
             // Unfolded, the inner screen is about 930 dp wide: the app splits in two, as large-screen apps
             // do, with the hero standing still on the left and the settings scrolling on the right.

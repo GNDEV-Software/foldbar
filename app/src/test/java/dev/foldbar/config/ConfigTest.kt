@@ -15,6 +15,7 @@ class ConfigTest {
         val c = Config(
             swipeEnabled = false, swipeDistanceDp = 200, font = FontChoice.SERIF, textSize = TextSize.LARGE,
             volumeKeysMove = false, spaceSwipeMoves = false, hiddenSources = setOf(Source.FILE, Source.MESSAGE),
+            launchLoneApp = false, translateEnabled = true, autoUpdateCheck = false,
         )
         assertEquals(c, Config.fromMap(c.toMap()))
     }

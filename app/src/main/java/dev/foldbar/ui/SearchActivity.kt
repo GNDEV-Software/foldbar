@@ -77,6 +77,7 @@ class SearchActivity : ComponentActivity() {
         }
         graph.scope.launch { graph.rootAvailable() } // learn early whether root can reach Samsung Reminder
         graph.apps.hideDisabled = config.hideDisabledApps
+        dev.foldbar.update.Updater.checkNowAndThen(this, config.autoUpdateCheck)
         watchFold()
         if (config.blurPercent > 0) {
             // Only the panel is blurred, never the whole screen: a bare view sits right under the
@@ -101,7 +102,10 @@ class SearchActivity : ComponentActivity() {
             }
         }
         vm = SearchViewModel(
-            graph.sources.filter { it.source !in config.hiddenSources }, graph.usage, { Opener.open(this, it) },
+            graph.sources.filter { it.source !in config.hiddenSources } + listOfNotNull(graph.translate.takeIf { config.translateEnabled }),
+            graph.usage,
+            { Opener.open(this, it) },
+            autoLaunchSingle = config.launchLoneApp,
             commands = CommandRegistry(
                 listOf(
                     RemindCommand({ if (useSamsungReminder()) "Samsung Reminder" else null }, ::remind),

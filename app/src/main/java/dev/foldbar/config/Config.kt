@@ -64,6 +64,12 @@ data class Config(
     val searchZoom: Int = 100,
     /** Leave apps that are switched off (disabled) out of the results. */
     val hideDisabledApps: Boolean = false,
+    /** A search that finds one app and nothing else opens it without Enter. */
+    val launchLoneApp: Boolean = true,
+    /** The Translate connector: online, so off until the owner turns it on. */
+    val translateEnabled: Boolean = false,
+    /** Look for a newer release on GitHub now and then, and say so in a notification. */
+    val autoUpdateCheck: Boolean = true,
 ) {
     /** The panel's opacity for [blurPercent]: 1 at 0 %, 0 at 100 %. */
     val panelAlpha: Float get() = 1f - blurPercent / 100f
@@ -82,6 +88,9 @@ data class Config(
         BLUR_PERCENT to blurPercent.toString(),
         SEARCH_ZOOM to searchZoom.toString(),
         HIDE_DISABLED to hideDisabledApps.toString(),
+        LAUNCH_LONE_APP to launchLoneApp.toString(),
+        TRANSLATE to translateEnabled.toString(),
+        AUTO_UPDATE to autoUpdateCheck.toString(),
     )
 
     companion object {
@@ -101,6 +110,9 @@ data class Config(
         const val MAX_BLUR_PERCENT = 100
         const val SEARCH_ZOOM = "search_zoom"
         const val HIDE_DISABLED = "hide_disabled_apps"
+        const val LAUNCH_LONE_APP = "launch_lone_app"
+        const val TRANSLATE = "translate_enabled"
+        const val AUTO_UPDATE = "auto_update_check"
         const val MIN_ZOOM = 50
         const val MAX_ZOOM = 130
 
@@ -122,6 +134,9 @@ data class Config(
                 blurPercent = (map[BLUR_PERCENT]?.toIntOrNull() ?: d.blurPercent).coerceIn(0, MAX_BLUR_PERCENT),
                 searchZoom = (map[SEARCH_ZOOM]?.toIntOrNull() ?: d.searchZoom).coerceIn(MIN_ZOOM, MAX_ZOOM),
                 hideDisabledApps = map[HIDE_DISABLED]?.toBooleanStrictOrNull() ?: d.hideDisabledApps,
+                launchLoneApp = map[LAUNCH_LONE_APP]?.toBooleanStrictOrNull() ?: d.launchLoneApp,
+                translateEnabled = map[TRANSLATE]?.toBooleanStrictOrNull() ?: d.translateEnabled,
+                autoUpdateCheck = map[AUTO_UPDATE]?.toBooleanStrictOrNull() ?: d.autoUpdateCheck,
             )
         }
     }
