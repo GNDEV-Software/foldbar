@@ -21,6 +21,9 @@ jobs:
           java-version: 21
       # also checks that the Gradle wrapper jar is a genuine one
       - uses: gradle/actions/setup-gradle@v4
+      # xposed-stubs compiles against this platform's android.jar
+      - name: Android platform 36
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest
       - name: Build
