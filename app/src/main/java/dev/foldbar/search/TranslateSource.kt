@@ -58,6 +58,7 @@ class TranslateSource(
     companion object {
         const val PAUSE_MS = 400L
         private const val TIMEOUT_MS = 4_000
+        private const val USER_AGENT = "Foldbar"
 
         suspend fun download(text: String, to: String): String? = withContext(Dispatchers.IO) {
             runCatching {
@@ -66,6 +67,8 @@ class TranslateSource(
                 val connection = URL(url).openConnection() as HttpURLConnection
                 connection.connectTimeout = TIMEOUT_MS
                 connection.readTimeout = TIMEOUT_MS
+                // Android's default agent ("Dalvik/2.1.0 …") is sent to a captcha page instead of an answer
+                connection.setRequestProperty("User-Agent", USER_AGENT)
                 try {
                     if (connection.responseCode != 200) null
                     else connection.inputStream.bufferedReader().use { it.readText() }
