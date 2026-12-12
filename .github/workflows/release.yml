@@ -81,9 +81,13 @@ jobs:
 
       - name: Check the signature
         run: |
-          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
-          digest=$("$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk \
-            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          # the newest build-tools that has apksigner (a preview folder may not)
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          echo "using $apksigner"
+          certs=$("$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk 2>&1) || true
+          echo "$certs"
+          # "Signer #1 certificate SHA-256 digest: …", or "Signer (minSdkVersion=…) certificate …"
+          digest=$(sed -n 's/^Signer.* certificate SHA-256 digest: //p' <<< "$certs" | head -1)
           if [ "$digest" != "$SIGNER_SHA256" ]; then
             echo "::error::APK signed with $digest, expected $SIGNER_SHA256"
             exit 1
