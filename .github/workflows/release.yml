@@ -1,12 +1,24 @@
 name: Release
 
-# Push a tag such as v0.3.0 (matching versionName in app/build.gradle.kts) to publish a release.
+# Actions → Release → Run workflow: takes the latest release, raises its version (minor by default:
+# 0.2.0 -> 0.3.0), builds main and publishes it. Pushing a tag such as v0.3.1 releases that version.
 on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Part of the version to raise
+        type: choice
+        options: [minor, patch, major]
+        default: minor
   push:
     tags: ['v*']
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -26,12 +38,31 @@ jobs:
       - name: Android platform 36
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" > /dev/null
 
-      - name: Tag matches versionName
+      - name: Version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUMP: ${{ inputs.bump }}
         run: |
-          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match versionName $version"
-            exit 1
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            if [ "$GITHUB_REF" != refs/heads/main ]; then
+              echo "::error::release from main, not $GITHUB_REF_NAME"; exit 1
+            fi
+            latest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null || echo v0.0.0)
+            IFS=. read -r major minor patch <<< "${latest#v}"
+            case "$BUMP" in
+              major) version="$((major + 1)).0.0" ;;
+              minor) version="$major.$((minor + 1)).0" ;;
+              patch) version="$major.$minor.$((patch + 1))" ;;
+            esac
+            if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+              echo "::error::tag v$version already exists; delete it or pick another bump"; exit 1
+            fi
+            echo "Latest release $latest, releasing $version"
+          else
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version '$version' is not like 1.2.3"; exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
@@ -43,10 +74,10 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
 
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest
+        run: ./gradlew :app:testDebugUnitTest -PappVersion="$VERSION"
 
       - name: Build
-        run: ./gradlew :app:assembleRelease
+        run: ./gradlew :app:assembleRelease -PappVersion="$VERSION"
 
       - name: Check the signature
         run: |
@@ -62,4 +93,11 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" "foldbar-$VERSION.apk" --title "Foldbar $VERSION" --generate-notes --verify-tag
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            where=(--target "$GITHUB_SHA")   # creates the tag on the commit that was built
+          else
+            where=(--verify-tag)
+          fi
+          gh release create "v$VERSION" "foldbar-$VERSION.apk" --title "Foldbar $VERSION" \
+            --generate-notes "${where[@]}"

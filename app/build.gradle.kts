@@ -4,6 +4,18 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// The version comes from the release, not from this file: the Release workflow passes
+// -PappVersion=1.2.3, and a local build takes the latest v* tag (0.0.0 when there is none).
+val appVersion: String = providers.gradleProperty("appVersion").orNull
+    ?: providers.exec {
+        commandLine("git", "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*")
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim().removePrefix("v").ifEmpty { "0.0.0" }
+val versionParts: List<Int> = Regex("""(\d+)\.(\d+)\.(\d+)""").matchEntire(appVersion)
+    ?.groupValues?.drop(1)?.map(String::toInt)
+    ?.takeIf { (_, minor, patch) -> minor < 100 && patch < 100 }
+    ?: error("appVersion must look like 1.2.3 (minor and patch below 100), got '$appVersion'")
+
 android {
     namespace = "dev.foldbar"
     compileSdk = 37 // Material 3 1.5 (the Expressive components) needs it; targetSdk stays put
@@ -12,8 +24,9 @@ android {
         applicationId = "dev.foldbar"
         minSdk = 34
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        // 0.3.0 -> 300, 1.2.3 -> 10203: always higher than the last, so Android takes the update
+        versionCode = versionParts[0] * 10_000 + versionParts[1] * 100 + versionParts[2]
+        versionName = appVersion
     }
     buildTypes {
         release {
