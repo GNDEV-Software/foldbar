@@ -24,8 +24,9 @@ android {
         applicationId = "dev.foldbar"
         minSdk = 34
         targetSdk = 36
-        // 0.3.0 -> 300, 1.2.3 -> 10203: always higher than the last, so Android takes the update
-        versionCode = versionParts[0] * 10_000 + versionParts[1] * 100 + versionParts[2]
+        // 0.3.0 -> 300, 1.2.3 -> 10203: always higher than the last, so Android takes the update.
+        // At least 1, for a checkout without tags (CI clones without them).
+        versionCode = (versionParts[0] * 10_000 + versionParts[1] * 100 + versionParts[2]).coerceAtLeast(1)
         versionName = appVersion
     }
     buildTypes {
