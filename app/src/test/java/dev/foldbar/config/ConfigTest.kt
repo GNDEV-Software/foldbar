@@ -15,9 +15,16 @@ class ConfigTest {
         val c = Config(
             swipeEnabled = false, swipeDistanceDp = 200, font = FontChoice.SERIF, textSize = TextSize.LARGE,
             volumeKeysMove = false, spaceSwipeMoves = false, hiddenSources = setOf(Source.FILE, Source.MESSAGE),
-            launchLoneApp = false, translateEnabled = true, autoUpdateCheck = false,
+            launchLoneApp = false, launchLoneAppDelayMs = 1_200, translateEnabled = true, autoUpdateCheck = false,
         )
         assertEquals(c, Config.fromMap(c.toMap()))
+    }
+
+    @Test fun `the lone app delay defaults to 350 ms and stays inside its range`() {
+        assertEquals(350, Config().launchLoneAppDelayMs)
+        assertEquals(0, Config.fromMap(mapOf("launch_lone_app_delay_ms" to "-5")).launchLoneAppDelayMs)
+        assertEquals(2_000, Config.fromMap(mapOf("launch_lone_app_delay_ms" to "99999")).launchLoneAppDelayMs)
+        assertEquals(350, Config.fromMap(mapOf("launch_lone_app_delay_ms" to "slow")).launchLoneAppDelayMs)
     }
 
     @Test fun `swipe distance is kept inside its range`() {

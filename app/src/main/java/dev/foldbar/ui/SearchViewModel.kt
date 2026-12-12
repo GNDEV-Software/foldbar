@@ -51,6 +51,8 @@ class SearchViewModel(
     private val now: () -> LocalDateTime = LocalDateTime::now,
     /** When a search finds exactly one app and nothing else, open it without waiting for Enter. */
     private val autoLaunchSingle: Boolean = false,
+    /** How long that waits; a key press in the meantime cancels it. */
+    private val autoLaunchDelayMs: Long = AUTO_LAUNCH_DELAY_MS,
 ) {
     private val _state = MutableStateFlow(SearchState())
     val state: StateFlow<SearchState> = _state.asStateFlow()
@@ -130,7 +132,7 @@ class SearchViewModel(
                         loneApp(query, found)?.let { app ->
                             launch {
                                 // a short pause: the next key press cancels this along with the search
-                                delay(AUTO_LAUNCH_DELAY_MS)
+                                delay(autoLaunchDelayMs)
                                 if (_state.value.query == text) onTap(app)
                             }
                         }

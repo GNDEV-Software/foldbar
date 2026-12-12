@@ -185,6 +185,31 @@ fun SettingsScreen(config: Config, version: String, onSearch: () -> Unit, onSetu
                         tr("Khi kết quả chỉ có đúng một ứng dụng, Foldbar mở nó luôn mà không cần nhấn Enter", "When a search finds just one app and nothing else, Foldbar opens it without Enter"),
                         config.launchLoneApp,
                     ) { onChange(config.copy(launchLoneApp = it)) }
+                    RowDivider()
+                    var delay by remember(config.launchLoneAppDelayMs) { mutableStateOf(config.launchLoneAppDelayMs) }
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                        Row {
+                            Text(tr("Thời gian chờ trước khi mở", "Wait before opening"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                            Text("$delay ms", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text(
+                            tr("Gõ tiếp trong thời gian này thì Foldbar không mở ứng dụng", "Keep typing during this time and Foldbar won't open the app"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        StepSlider(
+                            value = delay,
+                            range = 0..Config.MAX_LONE_APP_DELAY_MS,
+                            step = 50,
+                            enabled = config.launchLoneApp,
+                            onMove = { delay = it },
+                            onDone = { onChange(config.copy(launchLoneAppDelayMs = it)) },
+                        )
+                        Row {
+                            Text(tr("Ngay lập tức", "Instant"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${Config.MAX_LONE_APP_DELAY_MS} ms", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
 
                 Section(tr("Hiển thị", "Display")) {
