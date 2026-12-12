@@ -66,6 +66,8 @@ data class Config(
     val hideDisabledApps: Boolean = false,
     /** A search that finds one app and nothing else opens it without Enter. */
     val launchLoneApp: Boolean = true,
+    /** How long a lone app waits before it opens, in milliseconds: time to keep typing. */
+    val launchLoneAppDelayMs: Int = DEFAULT_LONE_APP_DELAY_MS,
     /** The Translate connector: online, so off until the owner turns it on. */
     val translateEnabled: Boolean = false,
     /** Look for a newer release on GitHub now and then, and say so in a notification. */
@@ -89,6 +91,7 @@ data class Config(
         SEARCH_ZOOM to searchZoom.toString(),
         HIDE_DISABLED to hideDisabledApps.toString(),
         LAUNCH_LONE_APP to launchLoneApp.toString(),
+        LONE_APP_DELAY to launchLoneAppDelayMs.toString(),
         TRANSLATE to translateEnabled.toString(),
         AUTO_UPDATE to autoUpdateCheck.toString(),
     )
@@ -111,6 +114,9 @@ data class Config(
         const val SEARCH_ZOOM = "search_zoom"
         const val HIDE_DISABLED = "hide_disabled_apps"
         const val LAUNCH_LONE_APP = "launch_lone_app"
+        const val LONE_APP_DELAY = "launch_lone_app_delay_ms"
+        const val DEFAULT_LONE_APP_DELAY_MS = 350
+        const val MAX_LONE_APP_DELAY_MS = 2_000
         const val TRANSLATE = "translate_enabled"
         const val AUTO_UPDATE = "auto_update_check"
         const val MIN_ZOOM = 50
@@ -135,6 +141,8 @@ data class Config(
                 searchZoom = (map[SEARCH_ZOOM]?.toIntOrNull() ?: d.searchZoom).coerceIn(MIN_ZOOM, MAX_ZOOM),
                 hideDisabledApps = map[HIDE_DISABLED]?.toBooleanStrictOrNull() ?: d.hideDisabledApps,
                 launchLoneApp = map[LAUNCH_LONE_APP]?.toBooleanStrictOrNull() ?: d.launchLoneApp,
+                launchLoneAppDelayMs = (map[LONE_APP_DELAY]?.toIntOrNull() ?: d.launchLoneAppDelayMs)
+                    .coerceIn(0, MAX_LONE_APP_DELAY_MS),
                 translateEnabled = map[TRANSLATE]?.toBooleanStrictOrNull() ?: d.translateEnabled,
                 autoUpdateCheck = map[AUTO_UPDATE]?.toBooleanStrictOrNull() ?: d.autoUpdateCheck,
             )

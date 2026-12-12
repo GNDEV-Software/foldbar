@@ -54,7 +54,11 @@ class SearchViewModelTest {
         usage: UsageStoreApi = FakeUsage(),
         open: (Target) -> OpenOutcome = { opened += it; OpenOutcome.Opened },
         autoLaunch: Boolean = false,
-    ) = SearchViewModel(sources, usage, open, CoroutineScope(UnconfinedTestDispatcher(testScheduler)), autoLaunchSingle = autoLaunch)
+        autoLaunchDelayMs: Long = 350,
+    ) = SearchViewModel(
+        sources, usage, open, CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
+        autoLaunchSingle = autoLaunch, autoLaunchDelayMs = autoLaunchDelayMs,
+    )
 
     @Test
     fun aSearchThatFindsNothingOffersToSearchTheWeb() = runTest {
@@ -344,6 +348,24 @@ class SearchViewModelTest {
         testScheduler.advanceTimeBy(400)
         assertEquals(listOf<Target>(zalo.target), opened)
         assertTrue(vm.state.value.finished)
+    }
+
+    @Test
+    fun theLoneAppWaitsAsLongAsConfigured() = runTest {
+        val vm = vm(listOf(FakeSource(Source.APP) { listOf(zalo) }), autoLaunch = true, autoLaunchDelayMs = 1_000)
+        vm.onQuery("zal")
+        testScheduler.advanceTimeBy(900)
+        assertTrue(opened.isEmpty())
+        testScheduler.advanceTimeBy(200)
+        assertEquals(listOf<Target>(zalo.target), opened)
+    }
+
+    @Test
+    fun aDelayOfZeroOpensTheLoneAppAtOnce() = runTest {
+        val vm = vm(listOf(FakeSource(Source.APP) { listOf(zalo) }), autoLaunch = true, autoLaunchDelayMs = 0)
+        vm.onQuery("zal")
+        testScheduler.runCurrent()
+        assertEquals(listOf<Target>(zalo.target), opened)
     }
 
     @Test

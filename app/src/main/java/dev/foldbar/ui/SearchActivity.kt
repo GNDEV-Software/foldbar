@@ -106,6 +106,7 @@ class SearchActivity : ComponentActivity() {
             graph.usage,
             { Opener.open(this, it) },
             autoLaunchSingle = config.launchLoneApp,
+            autoLaunchDelayMs = config.launchLoneAppDelayMs.toLong(),
             commands = CommandRegistry(
                 listOf(
                     RemindCommand({ if (useSamsungReminder()) "Samsung Reminder" else null }, ::remind),
