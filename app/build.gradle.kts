@@ -29,11 +29,24 @@ android {
         versionCode = (versionParts[0] * 10_000 + versionParts[1] * 100 + versionParts[2]).coerceAtLeast(1)
         versionName = appVersion
     }
+    signingConfigs {
+        // The key every Foldbar build is signed with: the Android debug keystore of the machine that
+        // made the first builds. The Release workflow points FOLDBAR_KEYSTORE at its copy of it.
+        create("foldbar") {
+            storeFile = file(
+                providers.environmentVariable("FOLDBAR_KEYSTORE").orNull
+                    ?: "${System.getProperty("user.home")}/.android/debug.keystore",
+            )
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
     buildTypes {
         release {
             // Signed with the same key as the builds already on the phone, so a GitHub release can
             // replace them in place (Android refuses an update signed with another key).
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("foldbar")
             isMinifyEnabled = false // the Xposed hook is looked up by name
         }
     }

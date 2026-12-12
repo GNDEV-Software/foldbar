@@ -70,8 +70,15 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
-          mkdir -p ~/.android
-          echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          keystore="$RUNNER_TEMP/foldbar.keystore"
+          echo "$KEYSTORE_B64" | base64 -d > "$keystore"
+          # stop here, before the build, if the secret holds another key
+          fingerprint=$(keytool -list -v -keystore "$keystore" -storepass android -alias androiddebugkey \
+            | sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')
+          if [ "$fingerprint" != "$SIGNER_SHA256" ]; then
+            echo "::error::DEBUG_KEYSTORE_B64 holds key '$fingerprint', expected $SIGNER_SHA256"; exit 1
+          fi
+          echo "FOLDBAR_KEYSTORE=$keystore" >> "$GITHUB_ENV"
 
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest -PappVersion="$VERSION"
@@ -86,8 +93,8 @@ jobs:
           echo "using $apksigner"
           certs=$("$apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk 2>&1) || true
           echo "$certs"
-          # "Signer #1 certificate SHA-256 digest: …", or "Signer (minSdkVersion=…) certificate …"
-          digest=$(sed -n 's/^Signer.* certificate SHA-256 digest: //p' <<< "$certs" | head -1)
+          # "Signer #1 certificate SHA-256 digest: …" or "V2 Signer: certificate SHA-256 digest: …"
+          digest=$(sed -n 's/^.*Signer.* certificate SHA-256 digest: //p' <<< "$certs" | head -1)
           if [ "$digest" != "$SIGNER_SHA256" ]; then
             echo "::error::APK signed with $digest, expected $SIGNER_SHA256"
             exit 1
