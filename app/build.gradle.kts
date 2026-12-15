@@ -5,16 +5,25 @@ plugins {
 }
 
 // The version comes from the release, not from this file: the Release workflow passes
-// -PappVersion=1.2.3, and a local build takes the latest v* tag (0.0.0 when there is none).
+// -PappVersion=1.2.3 (a pre-release for testing: 1.2.3-dev.4), and a local build takes the latest
+// v* tag (0.0.0 when there is none).
 val appVersion: String = providers.gradleProperty("appVersion").orNull
     ?: providers.exec {
         commandLine("git", "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*")
         isIgnoreExitValue = true
     }.standardOutput.asText.get().trim().removePrefix("v").ifEmpty { "0.0.0" }
-val versionParts: List<Int> = Regex("""(\d+)\.(\d+)\.(\d+)""").matchEntire(appVersion)
-    ?.groupValues?.drop(1)?.map(String::toInt)
-    ?.takeIf { (_, minor, patch) -> minor < 100 && patch < 100 }
-    ?: error("appVersion must look like 1.2.3 (minor and patch below 100), got '$appVersion'")
+val (appMajor, appMinor, appPatch, appDev) = Regex("""(\d+)\.(\d+)\.(\d+)(?:-dev\.(\d+))?""").matchEntire(appVersion)
+    ?.destructured
+    ?: error("appVersion must look like 1.2.3 or 1.2.3-dev.4, got '$appVersion'")
+// 0.4.0 -> 40099, 0.5.0-dev.3 -> 50003, 0.5.0 -> 50099, 1.2.3 -> 1020399: a dev build sits between the
+// release before it and its own release, so every build can update the one before it.
+val appVersionCode: Int = run {
+    val dev = appDev.toIntOrNull()
+    require(appMinor.toInt() < 100 && appPatch.toInt() < 100 && (dev ?: 0) < 99 && appMajor.toInt() < 2000) {
+        "appVersion '$appVersion' is out of range (minor, patch and dev number below 100)"
+    }
+    ((appMajor.toInt() * 100 + appMinor.toInt()) * 100 + appPatch.toInt()) * 100 + (dev ?: 99)
+}
 
 android {
     namespace = "dev.foldbar"
@@ -24,9 +33,7 @@ android {
         applicationId = "dev.foldbar"
         minSdk = 34
         targetSdk = 36
-        // 0.3.0 -> 300, 1.2.3 -> 10203: always higher than the last, so Android takes the update.
-        // At least 1, for a checkout without tags (CI clones without them).
-        versionCode = (versionParts[0] * 10_000 + versionParts[1] * 100 + versionParts[2]).coerceAtLeast(1)
+        versionCode = appVersionCode
         versionName = appVersion
     }
     signingConfigs {
@@ -43,6 +50,10 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // dev (pre-release) builds are debug builds, signed with the same key so they update in place
+            signingConfig = signingConfigs.getByName("foldbar")
+        }
         release {
             // Signed with the same key as the builds already on the phone, so a GitHub release can
             // replace them in place (Android refuses an update signed with another key).

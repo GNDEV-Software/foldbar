@@ -20,6 +20,7 @@ class ReleasesTest {
     @Test fun `a release without an apk, a draft or an error is nothing to install`() {
         assertNull(Releases.parse("""{"tag_name":"v1.0","assets":[]}"""))
         assertNull(Releases.parse("""{"tag_name":"v1.0","draft":true,"assets":[{"name":"a.apk","browser_download_url":"u"}]}"""))
+        assertNull(Releases.parse("""{"tag_name":"v1.0-dev.2","prerelease":true,"assets":[{"name":"a.apk","browser_download_url":"u"}]}"""))
         assertNull(Releases.parse("""{"message":"Not Found"}"""))
         assertNull(Releases.parse("not json"))
     }
@@ -33,5 +34,12 @@ class ReleasesTest {
         assertFalse(Releases.isNewer("0.1.9", "0.2.0"))
         assertFalse(Releases.isNewer("nightly", "0.2.0"))
         assertTrue(Releases.isNewer("0.2.1-beta", "0.2.0"))
+        // a dev build is older than its own release, newer than the release before it
+        assertTrue(Releases.isNewer("0.5.0", "0.5.0-dev.3"))
+        assertFalse(Releases.isNewer("0.5.0-dev.3", "0.5.0"))
+        assertTrue(Releases.isNewer("0.5.0-dev.3", "0.4.0"))
+        assertTrue(Releases.isNewer("0.5.0-dev.4", "0.5.0-dev.3"))
+        assertFalse(Releases.isNewer("0.5.0-dev.3", "0.5.0-dev.3"))
+        assertFalse(Releases.isNewer("0.2.0-beta", "0.2.0"))
     }
 }
