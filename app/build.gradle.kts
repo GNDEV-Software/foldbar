@@ -25,6 +25,11 @@ val appVersionCode: Int = run {
     ((appMajor.toInt() * 100 + appMinor.toInt()) * 100 + appPatch.toInt()) * 100 + (dev ?: 99)
 }
 
+val foldbarKeystore: File = file(
+    providers.environmentVariable("FOLDBAR_KEYSTORE").orNull
+        ?: "${System.getProperty("user.home")}/.android/debug.keystore",
+)
+
 android {
     namespace = "dev.foldbar"
     compileSdk = 37 // Material 3 1.5 (the Expressive components) needs it; targetSdk stays put
@@ -40,10 +45,7 @@ android {
         // The key every Foldbar build is signed with: the Android debug keystore of the machine that
         // made the first builds. The Release workflow points FOLDBAR_KEYSTORE at its copy of it.
         create("foldbar") {
-            storeFile = file(
-                providers.environmentVariable("FOLDBAR_KEYSTORE").orNull
-                    ?: "${System.getProperty("user.home")}/.android/debug.keystore",
-            )
+            storeFile = foldbarKeystore
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
@@ -51,8 +53,9 @@ android {
     }
     buildTypes {
         debug {
-            // dev (pre-release) builds are debug builds, signed with the same key so they update in place
-            signingConfig = signingConfigs.getByName("foldbar")
+            // dev (pre-release) builds are debug builds, signed with the same key so they update in place;
+            // where that key is not at hand (CI of a pull request) the usual debug key is used
+            if (foldbarKeystore.exists()) signingConfig = signingConfigs.getByName("foldbar")
         }
         release {
             // Signed with the same key as the builds already on the phone, so a GitHub release can
